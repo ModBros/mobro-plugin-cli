@@ -221,7 +221,12 @@ internal class PluginMetaDataReader : IPluginMetaDataReader
   private static string[] ReadAttributeArray(JsonDocument jsonDocument, string key)
   {
     if (!jsonDocument.RootElement.TryGetProperty(key, out var jsonElement) ||
-        jsonElement.ValueKind != JsonValueKind.Array)
+        jsonElement.ValueKind == JsonValueKind.Null)
+    {
+      return [];
+    }
+
+    if (jsonElement.ValueKind != JsonValueKind.Array)
     {
       throw new Exception("Invalid plugin configuration");
     }
