@@ -5,109 +5,126 @@
 [![MoBro](https://img.shields.io/badge/-MoBro-red.svg)](https://mobro.app)
 [![Discord](https://img.shields.io/discord/620204412706750466.svg?color=7389D8&labelColor=6A7EC2&logo=discord&logoColor=ffffff&style=flat-square)](https://discord.com/invite/DSNX4ds)
 
-This is the official repository of the MoBro Plugin CLI.  
-This CLI provides an easy way to test and publish MoBro plugins built using
-the [MoBro Plugin SDK](https://github.com/ModBros/mobro-plugin-sdk).
+The official command line tool to build, test and publish [MoBro](https://mobro.app) plugins that use the
+[MoBro Plugin SDK](https://github.com/ModBros/mobro-plugin-sdk).
 
-## Plugin documentation
+This page is a short overview. For the details, see the developer documentation:
 
-Detailed developer documentation on how to create a MoBro plugin using
-the [MoBro Plugin SDK](https://github.com/ModBros/mobro-plugin-sdk) can be found
-on [developer.mobro.app](https://developer.mobro.app).
+- [Create your first plugin](https://developer.mobro.app/plugins/intro/)
+- [Publish to the marketplace](https://developer.mobro.app/plugins/in-depth/marketplace/)
+- [CLI reference](https://developer.mobro.app/plugins/reference-cli/)
 
 ## Installation
 
-Requires the [.NET SDK](https://dotnet.microsoft.com/download) (version 10.0 or later) to be installed.
-
-The CLI is available on [NuGet](https://www.nuget.org/packages/MoBro.Plugin.CLI) and can be installed by a single
-command:
+Requires the [.NET SDK](https://dotnet.microsoft.com/download) 10.0 or later.
 
 ```
-dotnet tool install --global MoBro.Plugin.Cli
+dotnet tool install --global MoBro.Plugin.CLI
 ```
 
 To update to the latest version:
 
 ```
-dotnet tool update --global MoBro.Plugin.Cli
+dotnet tool update --global MoBro.Plugin.CLI
 ```
 
-## Usage
+## Quick start
 
-After installation the CLI can be invoked by the `mobro` keyword.
-
-### Publish a plugin
-
-Building and publishing a plugin to a .zip file can be done by simply invoking the `publish` command, providing the path
-to the plugins project directory.  
-Optionally an output folder can be specified by the `--output` option (defaults to: `.`).
+Run these commands in the directory of your plugin project:
 
 ```
-mobro publish .\Plugin.Template
+# build the plugin and install it to the MoBro running on this PC
+mobro install .
+
+# build the plugin and pack it into a .zip file
+mobro publish .
+
+# publish the .zip file to the marketplace
+mobro marketplace-publish --api-key API_KEY .\example_plugin_0.0.1.zip
 ```
 
-The plugin is published as a .zip to the output folder named `[plugin_name]_[version].zip`
+## Commands
+
+| Command                             | Description                                                      |
+|-------------------------------------|------------------------------------------------------------------|
+| `publish`                           | Build a plugin and pack it into a .zip file                      |
+| `install`                           | Install a plugin project or .zip file to MoBro                   |
+| `marketplace-publish`               | Publish a version of a plugin to the marketplace                 |
+| `marketplace-update-info`           | Update the display name, description, tags and links            |
+| `marketplace-update-logo`           | Update the logo in the marketplace                               |
+| `marketplace-update-store-page`     | Update the store page in the marketplace                         |
+| `marketplace-update-install-notice` | Update the notice that users see when they install the plugin    |
+
+Run `mobro --help` to list all commands, or `mobro COMMAND --help` for the options of a command. Commands exit with
+code `0` on success and `1` on failure.
+
+### Build a plugin
+
+```
+mobro publish .\Plugin.Template --output .\dist
+```
+
+Creates `[plugin_name]_[version].zip` in the output directory, which defaults to the current directory. The name comes
+from the `mobro_plugin_config.json` file and the version from the `.csproj` file. The version must consist of numbers
+only, such as `1.2.3`. Suffixes such as `1.2.3-beta` are not supported.
 
 ### Install a plugin for testing
-
-A plugin can be installed to MoBro for testing purposes by invoking the `install` command.  
-The provided path can either be a plugin project directory or an already published plugin .zip file.
-
-Requires a running MoBro instance on the same machine.
 
 ```
 mobro install .\Plugin.Template
 ```
 
-If a path to a plugin project directory is provided, the plugin is automatically built and published as a temporary
-.zip file before being installed.
+Accepts a project directory or a .zip file. MoBro must be running on the same PC.
 
-### Publish a plugin to marketplace
+> [!WARNING]
+> Installing over an existing version deletes the data that the plugin stored. If the installed version is the same or
+> newer, the CLI asks before replacing it, which also resets the plugin's settings.
 
-To make a plugin publicly available it can be published to the MoBro marketplace by invoking the `marketplace-publish`
-command and passing a published plugin .zip file.
-
-If the plugin is not yet available in the marketplace, the CLI will prompt for some input and create it.  
-If the plugin is already available in the marketplace, a new version will be published for the existing plugin.
+### Publish a plugin to the marketplace
 
 ```
-mobro marketplace-publish --api-key [your_api_key] .\example_plugin_0.0.1.zip
+mobro marketplace-publish --api-key API_KEY .\example_plugin_0.0.1.zip
 ```
 
-Note: Accessing the marketplace requires a valid API key.
+You need an [API key](https://developer.mobro.app/plugins/in-depth/marketplace/), which you can create in the MoBro
+settings. Keep it secret: anyone with the key can publish in your name.
 
-### Update marketplace plugin information
+Each version can only be published once. What else happens depends on the plugin:
 
-The following commands allow updating the metadata of an already published marketplace plugin, identified by its
-plugin id. All of them require a valid API key.
+- **New plugin:** the CLI asks for confirmation and creates the listing. It uses the following files if they are in the
+  same directory as the .zip file, and prompts for the missing ones:
 
-Update the general plugin info (prompts for input):
+  | File                                 | Content                                                 |
+  |--------------------------------------|---------------------------------------------------------|
+  | `logo.svg`, `logo.jpg` or `logo.png` | Logo                                                    |
+  | `marketplace.md`                     | Store page                                              |
+  | `install_notice.md`                  | Notice that users see when they install the plugin      |
 
-```
-mobro marketplace-update-info --api-key [your_api_key] [plugin_id]
-```
+- **Existing plugin:** the CLI also updates the display name, description, tags and links if they changed in
+  the `mobro_plugin_config.json` file. The logo, store page and install notice stay as they are.
 
-Update the plugin's logo:
+### Update a marketplace listing
 
-```
-mobro marketplace-update-logo --api-key [your_api_key] --logo-file .\logo.png [plugin_id]
-```
-
-Update the plugin's store page (markdown):
-
-```
-mobro marketplace-update-store-page --api-key [your_api_key] --store-page-file .\store-page.md [plugin_id]
-```
-
-Update the plugin's install notice (markdown):
+These commands change the listing without publishing a new version:
 
 ```
-mobro marketplace-update-install-notice --api-key [your_api_key] --install-notice-file .\install-notice.md [plugin_id]
+mobro marketplace-update-info --api-key API_KEY PLUGIN_NAME
+mobro marketplace-update-logo --api-key API_KEY --logo-file .\logo.png PLUGIN_NAME
+mobro marketplace-update-store-page --api-key API_KEY --store-page-file .\marketplace.md PLUGIN_NAME
+mobro marketplace-update-install-notice --api-key API_KEY --install-notice-file .\install_notice.md PLUGIN_NAME
 ```
 
-All `marketplace-*` commands support an optional `--dev` flag to target the DEV marketplace instead of production.
+`PLUGIN_NAME` is the `name` in the `mobro_plugin_config.json` file.
 
-----
+`marketplace-update-info` prompts for each value. Leave a prompt empty to keep the current value. Change the values in
+the `mobro_plugin_config.json` file as well, because the next `marketplace-publish` overwrites the listing with the
+values set there.
 
-Feel free to visit us on our [Discord](https://discord.com/invite/DSNX4ds) or [Forum](https://www.mod-bros.com/en/forum)
-for any questions or in case you run into any issues.
+## Support
+
+Questions or problems? Visit us on [Discord](https://discord.com/invite/DSNX4ds) or in the
+[forum](https://www.mod-bros.com/en/forum). For changes between versions, see the [changelog](CHANGELOG.md).
+
+## License
+
+[MIT](LICENSE)
