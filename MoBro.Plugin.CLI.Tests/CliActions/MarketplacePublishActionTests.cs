@@ -582,6 +582,74 @@ public class MarketplacePublishActionTests
     _versionApiMock.Verify(x => x.Create("key", meta.Name, It.IsAny<CreatePluginVersionDto>()), Times.Once);
   }
 
+  [Fact]
+  public void Invoke_ShouldUpdateDataAndPublishVersion_WhenExistingPluginChanged()
+  {
+    var meta = CreateMeta() with
+    {
+      Dependencies = [new PluginDependency("dep", "Dep Label", "Dep Description", "http://dep", "3.2.1", true)]
+    };
+    SetupExistingPlugin(meta, new PluginDto
+    {
+      Name = meta.Name, Version = new Dictionary<string, string>(), Published = true, DisplayName = "Old Name"
+    });
+
+    InvokeWithZip(meta);
+
+    _pluginApiMock.Verify(
+      x => x.Update(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<UpdatePluginDto>()), Times.Once);
+    _pluginApiMock.Verify(x => x.Update("key", meta.Name, It.Is<UpdatePluginDto>(d =>
+      d.Publish &&
+      d.DisplayName == "Display Name" &&
+      d.Description == "Description" &&
+      d.HomepageUrl == "http://home" &&
+      d.RepositoryUrl == "http://repo" &&
+      d.Tags!.Single() == "tag1"
+    )), Times.Once);
+    _versionApiMock.Verify(x => x.Create("key", meta.Name, It.Is<CreatePluginVersionDto>(v =>
+      v.Version == "1.0.0" &&
+      v.MinSdk == "2.3.0" &&
+      v.ResourceId == "res-id" &&
+      v.Dependencies!.Single().Name == "dep" &&
+      v.Dependencies!.Single().Label == "Dep Label" &&
+      v.Dependencies!.Single().Description == "Dep Description" &&
+      v.Dependencies!.Single().Link == "http://dep" &&
+      v.Dependencies!.Single().Version == "3.2.1" &&
+      v.Dependencies!.Single().Required == true
+    )), Times.Once);
+  }
+
+  [Theory]
+  [InlineData(HttpStatusCode.Unauthorized)]
+  [InlineData(HttpStatusCode.InternalServerError)]
+  public void Invoke_ShouldNotOfferToCreatePlugin_WhenPluginCheckFails(HttpStatusCode status)
+  {
+    var meta = CreateMeta();
+    var responseMock = new Mock<IApiResponse<PluginDto>>();
+    responseMock.SetupGet(x => x.StatusCode).Returns(status);
+    _pluginApiMock.Setup(x => x.Get("key", meta.Name)).ReturnsAsync(responseMock.Object);
+
+    var ex = Assert.Throws<Exception>(() => InvokeWithZip(meta));
+
+    Assert.Contains(((int)status).ToString(), ex.Message);
+    _cliConsoleMock.Verify(x => x.Confirm(It.IsAny<string>()), Times.Never);
+  }
+
+  [Fact]
+  public void Invoke_ShouldChangeNothing_WhenVersionCheckFails()
+  {
+    var meta = CreateMeta();
+    SetupExistingPlugin(meta, new PluginDto { Name = meta.Name, Version = new Dictionary<string, string>() });
+    SetupVersionStatus(meta, HttpStatusCode.InternalServerError);
+
+    var ex = Assert.Throws<Exception>(() => InvokeWithZip(meta));
+
+    Assert.Contains("500", ex.Message);
+    _pluginApiMock.Verify(
+      x => x.Update(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<UpdatePluginDto>()), Times.Never);
+    _resourceApiMock.Verify(x => x.Create(It.IsAny<string>(), It.IsAny<StreamPart>()), Times.Never);
+  }
+
   private static PluginMeta CreateMeta() => new(
     "test-plugin", "Display Name", "Description", "Assembly",
     "http://home", "http://repo", ["tag1"], new Version(1, 0, 0),

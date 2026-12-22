@@ -32,22 +32,7 @@ public class PluginPublisherTests
   public void Publish_ShouldCreateZip_WhenPathsContainSpaces()
   {
     var root = Directory.CreateTempSubdirectory().FullName;
-    var projectPath = Directory.CreateDirectory(Path.Combine(root, "my plugin")).FullName;
-    // the SDK reference is only read for its version => never restored
-    File.WriteAllText(Path.Combine(projectPath, "Plugin.csproj"), """
-      <Project Sdk="Microsoft.NET.Sdk">
-        <PropertyGroup>
-          <TargetFramework>net10.0</TargetFramework>
-          <Version>1.2.3</Version>
-        </PropertyGroup>
-        <ItemGroup>
-          <PackageReference Include="MoBro.Plugin.SDK" Version="4.5.6" Condition="false" />
-          <None Update="mobro_plugin_config.json" CopyToOutputDirectory="Always" />
-        </ItemGroup>
-      </Project>
-      """);
-    File.WriteAllText(Path.Combine(projectPath, "mobro_plugin_config.json"), """{ "name": "publish_test" }""");
-    File.WriteAllText(Path.Combine(projectPath, "Plugin.cs"), "public class Plugin;");
+    var projectPath = CreateProject(root, "public class Plugin;");
     var zipFile = Path.Combine(root, "my output", "plugin.zip");
 
     try
@@ -64,5 +49,49 @@ public class PluginPublisherTests
     {
       Directory.Delete(root, true);
     }
+  }
+
+  [Fact]
+  public void Publish_ShouldThrowAndKeepExistingZip_WhenBuildFails()
+  {
+    var root = Directory.CreateTempSubdirectory().FullName;
+    var projectPath = CreateProject(root, "this does not compile");
+    var zipFile = Path.Combine(root, "plugin.zip");
+    File.WriteAllText(zipFile, "last good build");
+
+    try
+    {
+      var meta = new PluginMetaDataReader().FromProject(projectPath);
+
+      var ex = Assert.Throws<Exception>(() => new PluginPublisher().Publish(projectPath, zipFile, meta));
+
+      Assert.Contains("Failed to publish plugin. Code: 1", ex.Message);
+      Assert.Equal("last good build", File.ReadAllText(zipFile));
+    }
+    finally
+    {
+      Directory.Delete(root, true);
+    }
+  }
+
+  private static string CreateProject(string root, string source)
+  {
+    var projectPath = Directory.CreateDirectory(Path.Combine(root, "my plugin")).FullName;
+    // the SDK reference is only read for its version => never restored
+    File.WriteAllText(Path.Combine(projectPath, "Plugin.csproj"), """
+      <Project Sdk="Microsoft.NET.Sdk">
+        <PropertyGroup>
+          <TargetFramework>net10.0</TargetFramework>
+          <Version>1.2.3</Version>
+        </PropertyGroup>
+        <ItemGroup>
+          <PackageReference Include="MoBro.Plugin.SDK" Version="4.5.6" Condition="false" />
+          <None Update="mobro_plugin_config.json" CopyToOutputDirectory="Always" />
+        </ItemGroup>
+      </Project>
+      """);
+    File.WriteAllText(Path.Combine(projectPath, "mobro_plugin_config.json"), """{ "name": "publish_test" }""");
+    File.WriteAllText(Path.Combine(projectPath, "Plugin.cs"), source);
+    return projectPath;
   }
 }

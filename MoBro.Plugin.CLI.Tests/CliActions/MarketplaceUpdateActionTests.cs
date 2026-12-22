@@ -1,4 +1,5 @@
-﻿using MoBro.Plugin.Cli.CliActions;
+﻿using System.Net;
+using MoBro.Plugin.Cli.CliActions;
 using MoBro.Plugin.Cli.CliArgs;
 using MoBro.Plugin.Cli.Helper;
 using MoBro.Plugin.Cli.Marketplace;
@@ -104,5 +105,22 @@ public class MarketplaceUpdateActionTests
     _pluginApiMock.Verify(x => x.Update(args.ApiKey, pluginDto.Name, It.Is<UpdatePluginDto>(d =>
       d.Tags == null
     )), Times.Once);
+  }
+
+  [Theory]
+  [InlineData(HttpStatusCode.NotFound, "does not exist")]
+  [InlineData(HttpStatusCode.Unauthorized, "401")]
+  public void Invoke_ShouldNotUpdate_WhenPluginCheckFails(HttpStatusCode status, string expected)
+  {
+    var apiResponseMock = new Mock<IApiResponse<PluginDto>>();
+    apiResponseMock.SetupGet(x => x.StatusCode).Returns(status);
+    _pluginApiMock.Setup(x => x.Get("key", "test-plugin")).ReturnsAsync(apiResponseMock.Object);
+
+    var ex = Assert.Throws<Exception>(() =>
+      _sut.Invoke(new MarketplaceUpdateArgs { ApiKey = "key", Plugin = "test-plugin" }));
+
+    Assert.Contains(expected, ex.Message);
+    _pluginApiMock.Verify(
+      x => x.Update(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<UpdatePluginDto>()), Times.Never);
   }
 }

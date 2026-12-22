@@ -215,6 +215,24 @@ public class PluginMetaDataReaderTests
     }
   }
 
+  [Theory]
+  [InlineData("""{ "displayName": "no name" }""", "Invalid plugin configuration")]
+  [InlineData("""{ "name": "p", "tags": "not-a-list" }""", "Invalid plugin configuration")]
+  [InlineData("""{ "name": "p", "dependencies": [{ "name": "no label" }] }""", "'name' and 'label' are required")]
+  public void FromProject_ShouldThrow_WhenConfigIsInvalid(string config, string expected)
+  {
+    var projectDir = CreateProjectDirectory(config, localization: null);
+    try
+    {
+      var ex = Assert.Throws<Exception>(() => _sut.FromProject(projectDir));
+      Assert.Contains(expected, ex.Message);
+    }
+    finally
+    {
+      Directory.Delete(projectDir, true);
+    }
+  }
+
   private static string CreateProjectDirectory(string config, string? localization)
   {
     var dir = Path.Combine(Path.GetTempPath(), "mobro_plugin_test_" + Guid.NewGuid());

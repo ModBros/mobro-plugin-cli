@@ -210,6 +210,50 @@ public class InstallActionTests
     }
   }
 
+  [Fact]
+  public void Invoke_ShouldUpdateWithoutPrompt_WhenOlderVersionIsInstalled()
+  {
+    var responseMock = new Mock<IApiResponse<PluginDto>>();
+    responseMock.SetupGet(x => x.IsSuccessStatusCode).Returns(true);
+    responseMock.SetupGet(x => x.Content).Returns(new PluginDto { Version = "0.9.0" });
+
+    InvokeWithZip(responseMock.Object);
+
+    _consoleHelperMock.Verify(x => x.Confirm(It.IsAny<string>()), Times.Never);
+    _apiMock.Verify(x => x.Uninstall(It.IsAny<string>()), Times.Never);
+    _apiMock.Verify(x => x.Install("test-plugin", It.IsAny<StreamPart>()), Times.Once);
+  }
+
+  [Fact]
+  public void Invoke_ShouldNotInstall_WhenPluginCheckFails()
+  {
+    var responseMock = new Mock<IApiResponse<PluginDto>>();
+    responseMock.SetupGet(x => x.StatusCode).Returns(HttpStatusCode.InternalServerError);
+
+    var ex = Assert.Throws<Exception>(() => InvokeWithZip(responseMock.Object));
+
+    Assert.Contains("500", ex.Message);
+    _apiMock.Verify(x => x.Install(It.IsAny<string>(), It.IsAny<StreamPart>()), Times.Never);
+  }
+
+  private void InvokeWithZip(IApiResponse<PluginDto> installedPlugin)
+  {
+    var tempDir = Directory.CreateTempSubdirectory().FullName;
+    var zip = Path.Combine(tempDir, "plugin.zip");
+    File.WriteAllText(zip, "dummy content");
+    _pluginMetaHelperMock.Setup(x => x.FromZip(zip)).Returns(CreateMeta());
+    _apiMock.Setup(x => x.Get("test-plugin")).ReturnsAsync(installedPlugin);
+
+    try
+    {
+      _sut.Invoke(new InstallArgs { Path = zip });
+    }
+    finally
+    {
+      Directory.Delete(tempDir, true);
+    }
+  }
+
   private PluginMeta CreateMeta()
   {
     return new PluginMeta("test-plugin", "Test Plugin", "Desc", "Assembly", "http://home", "http://repo",
