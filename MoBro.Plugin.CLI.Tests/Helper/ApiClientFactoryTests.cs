@@ -1,4 +1,5 @@
 ﻿using System.Net;
+using System.Reflection;
 using System.Text;
 using MoBro.Plugin.Cli.Helper;
 using MoBro.Plugin.Cli.Marketplace.Requests;
@@ -56,6 +57,18 @@ public class ApiClientFactoryTests
     Assert.Equal("POST https://marketplace.modbros.org/resource", _server.Request);
     Assert.Equal("multipart/form-data", _server.ContentType);
     Assert.Contains("content", _server.Body);
+  }
+
+  [Fact]
+  public void ResourceApi_ShouldAllowLongUploads()
+  {
+    var api = _sut.CreateMarketplaceResourceApi(false);
+    var client = (HttpClient)api.GetType()
+      .GetProperties(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
+      .First(p => p.PropertyType == typeof(HttpClient))
+      .GetValue(api)!;
+
+    Assert.Equal(TimeSpan.FromMinutes(30), client.Timeout);
   }
 
   [Fact]
