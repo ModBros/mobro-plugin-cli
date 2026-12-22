@@ -87,7 +87,7 @@ internal class PluginPublisher : IPluginPublisher
     File.WriteAllText(buildFilePath, jsonContent);
   }
 
-  internal static Process PublishProcess(string projectPath, string outputPath)
+  private static Process PublishProcess(string projectPath, string outputPath)
   {
     var framework = CsprojReader.ParseTargetFramework(projectPath);
     var process = new Process();
