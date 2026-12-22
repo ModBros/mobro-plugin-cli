@@ -47,11 +47,9 @@ internal static class CsprojReader
     var versionNode = doc.SelectSingleNode("//Project/PropertyGroup/Version", nsMgr);
     var versionPrefixNode = doc.SelectSingleNode("//Project/PropertyGroup/VersionPrefix", nsMgr);
     var versionSuffixNode = doc.SelectSingleNode("//Project/PropertyGroup/VersionSuffix", nsMgr);
-    var parsedVersion = Version.Parse(versionNode != null
+    return ParseVersion("plugin version", versionNode != null
       ? versionNode.InnerText
       : $"{versionPrefixNode?.InnerText ?? ""}{versionSuffixNode?.InnerText ?? ""}".Trim());
-
-    return new Version(parsedVersion.Major, parsedVersion.Minor, parsedVersion.Build);
   }
 
   public static Version ParsePluginSdkVersion(string projectPath)
@@ -65,12 +63,18 @@ internal static class CsprojReader
       ?.Attribute("Version")
       ?.Value;
 
-    if (string.IsNullOrEmpty(version))
+    return ParseVersion("plugin SDK version", version);
+  }
+
+  private static Version ParseVersion(string label, string? value)
+  {
+    if (string.IsNullOrWhiteSpace(value)) throw new Exception($"Failed to determine {label}");
+    if (!Version.TryParse(value, out var version))
     {
-      throw new Exception("Failed to determine plugin SDK version");
+      throw new Exception($"Invalid {label} '{value}' in .csproj: must look like 1.2.3");
     }
 
-    var parsedVersion = Version.Parse(version);
-    return new Version(parsedVersion.Major, parsedVersion.Minor, parsedVersion.Build);
+    // the third number is optional (e.g. 1.2) and reported as -1 if missing
+    return new Version(version.Major, version.Minor, Math.Max(version.Build, 0));
   }
 }
