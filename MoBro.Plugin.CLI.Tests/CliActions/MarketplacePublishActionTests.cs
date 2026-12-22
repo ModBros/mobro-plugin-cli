@@ -561,4 +561,66 @@ public class MarketplacePublishActionTests
       if (File.Exists(tempFile)) File.Delete(tempFile);
     }
   }
+
+  [Theory]
+  [InlineData(null)]
+  [InlineData("")]
+  public void Invoke_ShouldNotUpdatePluginData_WhenNothingChanged(string? emptyValue)
+  {
+    // the plugin has no homepage and repository, which the marketplace may return as null
+    var meta = CreateMeta() with { HomepageUrl = "", RepositoryUrl = "" };
+    SetupExistingPlugin(meta, new PluginDto
+    {
+      Name = meta.Name, Version = new Dictionary<string, string>(), Published = true, DisplayName = meta.DisplayName,
+      Description = meta.Description, Tags = ["tag1"], HomepageUrl = emptyValue, RepositoryUrl = emptyValue
+    });
+
+    InvokeWithZip(meta);
+
+    _pluginApiMock.Verify(
+      x => x.Update(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<UpdatePluginDto>()), Times.Never);
+    _versionApiMock.Verify(x => x.Create("key", meta.Name, It.IsAny<CreatePluginVersionDto>()), Times.Once);
+  }
+
+  private static PluginMeta CreateMeta() => new(
+    "test-plugin", "Display Name", "Description", "Assembly",
+    "http://home", "http://repo", ["tag1"], new Version(1, 0, 0),
+    new Version(2, 3, 4), []);
+
+  private void SetupExistingPlugin(PluginMeta meta, PluginDto plugin)
+  {
+    var pluginResponseMock = new Mock<IApiResponse<PluginDto>>();
+    pluginResponseMock.SetupGet(x => x.IsSuccessStatusCode).Returns(true);
+    pluginResponseMock.SetupGet(x => x.Content).Returns(plugin);
+    _pluginApiMock.Setup(x => x.Get("key", meta.Name)).ReturnsAsync(pluginResponseMock.Object);
+
+    SetupVersionStatus(meta, HttpStatusCode.NotFound);
+
+    _resourceApiMock.Setup(x => x.Create("key", It.IsAny<StreamPart>())).ReturnsAsync(
+      new ResourceDto { Id = "res-id", FileName = "plugin.zip", Bytes = 1, Md5 = "md5", Sha256 = "sha256" });
+  }
+
+  private void SetupVersionStatus(PluginMeta meta, HttpStatusCode status)
+  {
+    var versionResponseMock = new Mock<IApiResponse<PluginVersionDto>>();
+    versionResponseMock.SetupGet(x => x.StatusCode).Returns(status);
+    _versionApiMock.Setup(x => x.Get("key", meta.Name, "WINDOWS", "1.0.0")).ReturnsAsync(versionResponseMock.Object);
+  }
+
+  private void InvokeWithZip(PluginMeta meta)
+  {
+    var tempDir = Directory.CreateTempSubdirectory().FullName;
+    var zip = Path.Combine(tempDir, "plugin.zip");
+    File.WriteAllText(zip, "dummy zip");
+    _metaReaderMock.Setup(x => x.FromZip(zip)).Returns(meta);
+
+    try
+    {
+      _sut.Invoke(new MarketplacePublishArgs { Zip = zip, ApiKey = "key" });
+    }
+    finally
+    {
+      Directory.Delete(tempDir, true);
+    }
+  }
 }

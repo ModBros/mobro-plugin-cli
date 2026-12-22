@@ -127,11 +127,11 @@ internal sealed class MarketplacePublishAction
           $"Version {VersionString(meta.Version)} already exists in marketplace for plugin '{plugin.Name}'");
       }
 
-      // update the plugin data if changed
-      if (!string.Equals(plugin.DisplayName, meta.DisplayName) ||
-          !string.Equals(plugin.Description, meta.Description) ||
-          !string.Equals(plugin.HomepageUrl, meta.HomepageUrl) ||
-          !string.Equals(plugin.RepositoryUrl, meta.RepositoryUrl) ||
+      // update the plugin data if changed (values that are not set can be null in the marketplace, but are empty in meta)
+      if (!string.Equals(plugin.DisplayName ?? "", meta.DisplayName) ||
+          !string.Equals(plugin.Description ?? "", meta.Description) ||
+          !string.Equals(plugin.HomepageUrl ?? "", meta.HomepageUrl) ||
+          !string.Equals(plugin.RepositoryUrl ?? "", meta.RepositoryUrl) ||
           !plugin.Tags.SequenceEqual(meta.Tags))
       {
         _cliConsole.PrintLine("Updating plugin data");
