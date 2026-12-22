@@ -140,7 +140,7 @@ internal sealed class MarketplacePublishAction
           Publish = plugin.Published,
           DisplayName = string.IsNullOrWhiteSpace(meta.DisplayName) ? null : meta.DisplayName,
           Description = string.IsNullOrWhiteSpace(meta.Description) ? null : meta.Description,
-          Tags = meta.Tags,
+          Tags = meta.Tags.Length == 0 ? null : meta.Tags,
           HomepageUrl = string.IsNullOrWhiteSpace(meta.HomepageUrl) ? null : meta.HomepageUrl,
           RepositoryUrl = string.IsNullOrWhiteSpace(meta.RepositoryUrl) ? null : meta.RepositoryUrl,
         }).GetAwaiter().GetResult();

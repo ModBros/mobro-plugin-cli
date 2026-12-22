@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `publish` and `install` no longer fail if the path to the project contains spaces
 - `marketplace-publish` no longer updates the plugin's marketplace data if the version already exists
 - `marketplace-publish` no longer updates unchanged plugin data if e.g. the homepage is not set
+- `marketplace-publish` no longer removes the plugin's marketplace tags if the plugin configuration has no tags
 - `marketplace-publish` no longer aborts uploads that take longer than 100 seconds
 - `marketplace-publish` checks the logo, store page and install notice files before creating a new plugin
 - `install` no longer replaces an installed plugin without asking if the response from MoBro can't be read

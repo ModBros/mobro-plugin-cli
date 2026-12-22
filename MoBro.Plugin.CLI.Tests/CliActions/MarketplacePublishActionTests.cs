@@ -619,6 +619,24 @@ public class MarketplacePublishActionTests
     )), Times.Once);
   }
 
+  [Fact]
+  public void Invoke_ShouldKeepMarketplaceTags_WhenPluginHasNoTags()
+  {
+    // the tags may have been set by marketplace-update-info => null leaves them unchanged, an empty list removes them
+    var meta = CreateMeta() with { Tags = [] };
+    SetupExistingPlugin(meta, new PluginDto
+    {
+      Name = meta.Name, Version = new Dictionary<string, string>(), Published = true, DisplayName = "Old Name",
+      Tags = ["hardware"]
+    });
+
+    InvokeWithZip(meta);
+
+    _pluginApiMock.Verify(
+      x => x.Update("key", meta.Name, It.Is<UpdatePluginDto>(d => d.DisplayName == "Display Name" && d.Tags == null)),
+      Times.Once);
+  }
+
   [Theory]
   [InlineData(HttpStatusCode.Unauthorized)]
   [InlineData(HttpStatusCode.InternalServerError)]
