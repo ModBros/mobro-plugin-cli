@@ -90,7 +90,8 @@ internal sealed class InstallAction
       var pluginResponse = api.Get(meta.Name).GetAwaiter().GetResult();
       if (pluginResponse.IsSuccessStatusCode)
       {
-        return pluginResponse.Content;
+        // an unreadable response must not be treated as "not installed"
+        return pluginResponse.Content ?? throw pluginResponse.ToException();
       }
 
       if (pluginResponse.StatusCode == HttpStatusCode.NotFound)

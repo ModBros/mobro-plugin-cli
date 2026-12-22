@@ -62,7 +62,7 @@ public class InstallActionTests
       
       // Mock successful install
       _apiMock.Setup(x => x.Install(meta.Name, It.IsAny<StreamPart>()))
-        .Returns(Task.FromResult(new PluginDto { Id = "1", Name = meta.Name, Version = meta.Version.ToString(), Author = "me", Directory = "dir", Enabled = true, Loaded = true, Running = true, SettingsComplete = true, StatusCode = 0, StatusLabel = "OK" }));
+        .Returns(Task.FromResult(new PluginDto { Version = meta.Version.ToString() }));
 
       // Act
       _sut.Invoke(args);
@@ -98,7 +98,7 @@ public class InstallActionTests
       });
 
     _apiMock.Setup(x => x.Install(meta.Name, It.IsAny<StreamPart>()))
-      .Returns(Task.FromResult(new PluginDto { Id = "1", Name = meta.Name, Version = meta.Version.ToString(), Author = "me", Directory = "dir", Enabled = true, Loaded = true, Running = true, SettingsComplete = true, StatusCode = 0, StatusLabel = "OK" }));
+      .Returns(Task.FromResult(new PluginDto { Version = meta.Version.ToString() }));
 
     // Act
     _sut.Invoke(args);
@@ -127,7 +127,7 @@ public class InstallActionTests
       _pluginMetaHelperMock.Setup(x => x.FromZip(zipPath)).Returns(meta);
       
       // Existing plugin with same version
-      var existing = new PluginDto { Id = "1", Name = meta.Name, Version = meta.Version.ToString(), Author = "me", Directory = "dir", Enabled = true, Loaded = true, Running = true, SettingsComplete = true, StatusCode = 0, StatusLabel = "OK" };
+      var existing = new PluginDto { Version = meta.Version.ToString() };
       var responseMock = new Mock<IApiResponse<PluginDto>>();
       responseMock.SetupGet(x => x.IsSuccessStatusCode).Returns(true);
       responseMock.SetupGet(x => x.Content).Returns(existing);
@@ -165,7 +165,7 @@ public class InstallActionTests
     {
       _pluginMetaHelperMock.Setup(x => x.FromZip(zipPath)).Returns(meta);
       
-      var existing = new PluginDto { Id = "1", Name = meta.Name, Version = meta.Version.ToString(), Author = "me", Directory = "dir", Enabled = true, Loaded = true, Running = true, SettingsComplete = true, StatusCode = 0, StatusLabel = "OK" };
+      var existing = new PluginDto { Version = meta.Version.ToString() };
       var responseMock = new Mock<IApiResponse<PluginDto>>();
       responseMock.SetupGet(x => x.IsSuccessStatusCode).Returns(true);
       responseMock.SetupGet(x => x.Content).Returns(existing);
@@ -180,6 +180,33 @@ public class InstallActionTests
     finally
     {
       if (File.Exists(zipPath)) File.Delete(zipPath);
+    }
+  }
+
+  [Fact]
+  public void Invoke_ShouldNotInstall_WhenInstalledPluginCannotBeRead()
+  {
+    // Arrange
+    var zipPath = Path.Combine(Path.GetTempPath(), "test_unreadable.zip");
+    File.WriteAllText(zipPath, "dummy content");
+    var meta = CreateMeta();
+
+    try
+    {
+      _pluginMetaHelperMock.Setup(x => x.FromZip(zipPath)).Returns(meta);
+
+      // Refit reports success without content if the response could not be deserialized
+      var responseMock = new Mock<IApiResponse<PluginDto>>();
+      responseMock.SetupGet(x => x.IsSuccessStatusCode).Returns(true);
+      _apiMock.Setup(x => x.Get(meta.Name)).ReturnsAsync(responseMock.Object);
+
+      // Act & Assert
+      Assert.Throws<Exception>(() => _sut.Invoke(new InstallArgs { Path = zipPath }));
+      _apiMock.Verify(x => x.Install(It.IsAny<string>(), It.IsAny<StreamPart>()), Times.Never);
+    }
+    finally
+    {
+      File.Delete(zipPath);
     }
   }
 

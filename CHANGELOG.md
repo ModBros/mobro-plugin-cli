@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `marketplace-update-info` and prompt for the general plugin information
 - `publish` and `install` no longer fail if the path to the project contains spaces
 - `marketplace-publish` no longer updates the plugin's marketplace data if the version already exists
+- `install` no longer replaces an installed plugin without asking if the response from MoBro can't be read
 
 ## 1.2.0 - 2026-08-02
 
