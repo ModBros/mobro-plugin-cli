@@ -1,145 +1,83 @@
-# Project Overview
+# mobro-plugin-cli
 
-`mobro-plugin-cli` is the official .NET global tool for the MoBro platform. It gives plugin developers a single `mobro`
-command to build, package, locally install (for testing against a running MoBro instance), and publish plugins built
-with the [MoBro Plugin SDK](https://github.com/ModBros/mobro-plugin-sdk) to the MoBro marketplace.
+The `mobro` .NET global tool. Plugin developers use it to build and package MoBro plugins, install them into a locally
+running MoBro, and publish them to the MoBro marketplace. Commands and usage: see `README.md`.
 
-## Repository Structure
-
-- `MoBro.Plugin.CLI/` – main CLI project (packed as the `mobro` dotnet tool).
-    - `CliArgs/` – `CommandLineParser` verb/argument definitions (one class per CLI command).
-    - `CliActions/` – the corresponding command implementations invoked for each verb.
-    - `Helper/` – cross-cutting utilities: console output, plugin metadata reading, plugin packaging/publishing, API
-      client factory.
-    - `Marketplace/` – Refit interfaces and request/response models for the MoBro marketplace HTTP API.
-    - `MoBro/` – Refit interface and response models for the local MoBro service API (`localhost:42069`).
-    - `Model/` – shared plain data models (`BuildInfo`, `PluginMeta`).
-    - `Resources/` – package icon/app icon assets.
-    - `Program.cs` – CLI entry point wiring verbs to actions.
-    - `Constants.cs` – base URLs, well-known file names.
-- `MoBro.Plugin.CLI.Tests/` – xUnit + Moq test project, one test class per CLI action, mirroring `CliActions/`.
-- `CHANGELOG.md` – Keep a Changelog-formatted release history.
-- `publish_baget.bat` – Windows batch script to build and push the NuGet package to the internal BaGet server.
-- `mobro-plugin-cli.sln` – Visual Studio / Rider solution file referencing both projects.
-
-## Build & Development Commands
-
-Build the solution:
+## Commands
 
 ```
 dotnet build
-```
-
-Run all tests:
-
-```
 dotnet test
+dotnet test --filter FullyQualifiedName~CliActions.PublishActionTests
 ```
 
-Run a single test project/class:
+- Keep the folder in the filter: `~PublishActionTests` alone also matches `MarketplacePublishActionTests`.
+- Create the NuGet package with `dotnet build -c Release`, which writes it to `bin/Release`. `dotnet pack` fails on a
+  clean checkout because of `GeneratePackageOnBuild`.
+- For manual runs, pass `--dev` to every `marketplace-*` command. Without it they change the production marketplace.
 
-```
-dotnet test MoBro.Plugin.CLI.Tests --filter FullyQualifiedName~PublishActionTests
-```
+## Architecture
 
-Install the published tool globally (end-user usage, from NuGet):
+`Program.cs` maps each verb to an action: `CliArgs/XArgs` → `CliActions/XAction` → `Helper/` and the Refit clients in
+`Marketplace/` (marketplace API) and `MoBro/` (local MoBro service).
 
-```
-dotnet tool install --global MoBro.Plugin.Cli
-```
+- **New command:** add the `XArgs` and `XAction` classes, register both in `Program.cs` (type list and `.WithParsed`),
+  and document the command in `README.md`.
+- **Verbs derive only from abstract, non-verb classes** such as `MarketplaceUpdateBaseArgs`. `WithParsed<T>` also runs
+  for subclasses of `T`, so a verb that derives from another verb runs both actions.
+- **Errors:** throw an exception with a message written for the user. `Program.cs` prints it and exits with code 1.
+- **Console:** all input and output goes through `ICliConsole`. Wrap each slow or failing step in `Execute`.
+- **API clients** are created only in `ApiClientFactory`. `RestService.For` comes from the `Refit.Reflection` package,
+  so keep its version equal to `Refit`.
 
-## Code Style & Conventions
+## Marketplace rules
 
-- Language: C# 14, target framework `net10.0`, `Nullable` and `ImplicitUsings` enabled.
-- Indentation: 2 spaces (consistent across the codebase); braces on their own line.
-- Classes are `internal sealed class` by default; only interfaces and DTOs consumed across project boundaries are
-  `public`.
-- One CLI verb = one `*Args` class (in `CliArgs/`) + one matching `*Action` class (in `CliActions/`), named identically
-  apart from the suffix.
-- Interfaces are prefixed with `I` (e.g. `IApiClientFactory`, `ICliConsole`) and implementations are
-  constructor-injected into actions.
-- File-scoped namespaces (`namespace MoBro.Plugin.Cli.X;`).
-- No `.editorconfig` or analyzer ruleset is present; follow existing file formatting when editing.
-- Commit messages: no enforced template found in the repo.
+`marketplace-publish` changes live listings, so keep its calls in this order:
 
-## Architecture Notes
-
-```
- ┌────────────┐      parses argv      ┌─────────────────┐
- │ Program.cs │ ────────────────────▶ │ CliArgs (Verbs) │
- └────────────┘                       └───────┬─────────┘
-                                              │ dispatch
-                                              ▼
-                                      ┌───────────────┐
-                                      │  CliActions   │
-                                      └───────┬───────┘
-                     ┌────────────────────────┼───────────────────────┐
-                     ▼                        ▼                       ▼
-             ┌───────────────┐        ┌───────────────┐       ┌───────────────┐
-             │ Helper/       │        │ MoBro/ (Refit)│       │ Marketplace/  │
-             │ (metadata,    │        │ local MoBro   │       │ (Refit)       │
-             │ packaging,    │        │ service API   │       │ marketplace   │
-             │ console I/O)  │        │ :42069        │       │ HTTP API      │
-             └───────────────┘        └───────────────┘       └───────────────┘
+```mermaid
+flowchart TD
+  find{Plugin in marketplace?} -->|yes| version{Version exists?}
+  find -->|no| files[Confirm, then check all local files]
+  version -->|yes| stop[Stop with an error]
+  version -->|no| update[Update listing if changed]
+  files --> create[Create plugin, set logo, store page, install notice]
+  update --> upload[Upload .zip]
+  create --> upload
+  upload --> publish[Publish version]
+  publish --> visible[Publish plugin if still unpublished]
 ```
 
-- `Program.cs` wires `CommandLineParser` verbs (`PublishArgs`, `InstallArgs`, `MarketplacePublishArgs`, etc.) to their
-  `CliActions` counterparts.
-- `PublishAction` reads plugin metadata (`PluginMetaDataReader`) from a project directory's `mobro_plugin_config.json`,
-  builds the project, and zips it (`PluginPublisher`) to an output folder.
-- `InstallAction` reuses publish logic (if given a project dir) then calls the local MoBro service API (
-  `IMoBroServicePluginApi`, `http://localhost:42069/api`) to install the plugin into a running MoBro instance.
-- `MarketplacePublishAction`/`MarketplaceUpdate*Action` classes call the marketplace HTTP API (`IMarketplacePluginApi`,
-  `IMarketplacePluginVersionApi`, `IMarketplaceResourceApi`) via Refit-generated clients, created through
-  `ApiClientFactory`, to create/update plugin listings, logos, store pages, and install notices. A `--dev` flag switches
-  between production and dev marketplace base URLs.
-- Data flow: CLI args → action → helper(s) for local file/plugin operations and/or Refit API client for HTTP calls →
-  console output via `ICliConsole`.
+- The version check comes before any change, so a rejected publish leaves the listing untouched.
+- The file check comes before creating the plugin, so a wrong path does not leave a half-configured plugin behind.
+- The listing update comes before the upload, so running the command again repairs a failed upload. In the reverse
+  order, the retry would stop at "version already exists".
 
-## Testing Strategy
+In `UpdatePluginDto`, `null` means "leave unchanged" and an empty `Tags` array removes all tags. Send `null` for values
+the user did not set.
 
-- Unit tests only, using **xUnit** as the test framework and **Moq** for mocking dependencies (`ICliConsole`,
-  `IApiClientFactory`, `IPluginMetaDataReader`, `IPluginPublisher`, etc.).
-- Test project: `MoBro.Plugin.CLI.Tests`, mirroring `CliActions/` 1:1 (e.g. `PublishActionTests.cs` tests
-  `PublishAction.cs`).
-- Run locally:
+## Conventions
 
-```
-dotnet test
-```
+- Types are `internal`, and `sealed` where possible. Indent C# with 2 spaces and `.csproj` files with 4.
+- C# files are UTF-8 with BOM.
+- Commit messages: `feat:`, `fix:`, `refactor:`, `test:`, `docs:`, `chore:`, `release:`, followed by a short summary.
+- Add every user-facing change to the top `## x.y.z - Unreleased` section of `CHANGELOG.md`. Create the section if the
+  top entry is already released.
 
-## Security & Compliance
+## Tests
 
-- The marketplace API requires an API key (`--api-key` option on `marketplace-publish` and marketplace update commands);
-  never hard-code real API keys in source or tests.
-- No secrets are stored in the repository; `.gitignore` excludes `bin/`, `obj/`, `_ReSharper.Caches/`, and IDE/build
-  artifacts.
-- License: MIT (see `LICENSE`), Copyright ModBros KG.
-- Dependencies are managed via NuGet (`CommandLineParser`, `Refit`) and test-only packages (`xunit`, `Moq`,
-  `coverlet.collector`).
+Tests use xUnit and Moq, and the test folders mirror the main project. They need Windows, because
+`ProgramExitCodeTests` starts the built `.exe`.
 
-## Agent Guardrails
+- **Actions:** mock the API interfaces and `ICliConsole`.
+- **Refit interfaces, DTOs or a Refit update:** cover them in `ApiClientFactoryTests`, which sends real requests to a
+  fake server. The action tests cannot notice a broken request.
+- **Packaging:** `PluginPublisherTests` runs a real `dotnet publish` on a generated project.
 
-- Do not commit real MoBro marketplace API keys, tokens, or credentials in code, tests, or `Program.cs` sample args.
-- Do not modify `LICENSE` or the `PackageLicenseExpression` in `MoBro.Plugin.CLI.csproj` without explicit maintainer
-  approval.
-- `CHANGELOG.md` should be updated for any user-facing change, following the existing Keep a Changelog format.
-- Changes to `Constants.cs` base URLs (marketplace/MoBro service) affect all users of the published tool — require
-  review before altering.
-- Version bumps (`VersionPrefix` in `MoBro.Plugin.CLI.csproj`) and publishing (`publish_baget.bat`, NuGet push) should
-  only be performed by a maintainer/release process, not automatically by an agent.
+## Ask the maintainer first
 
-## Extensibility Hooks
+- Changing `LICENSE` or `PackageLicenseExpression`.
+- Changing the base URLs in `Constants.cs`. They affect every user of the published tool.
+- Releasing: version bumps, tags and pushing packages. A release is a `release: vX.Y.Z` commit that only sets
+  `VersionPrefix` and the changelog date, tagged `X.Y.Z` without the `v`.
 
-- New CLI commands are added by creating a new `*Args` class in `CliArgs/` (decorated with `[Verb(...)]`) and a matching
-  `*Action` class in `CliActions/`, then registering both in the `Parser.Default.ParseArguments<...>()` call and
-  `.WithParsed<...>()` chain in `Program.cs`.
-- `IApiClientFactory` centralizes creation of Refit API clients — new marketplace or MoBro service endpoints should be
-  added as interfaces under `Marketplace/` or `MoBro/` and exposed through this factory.
-- Environment/config values:
-    - `Constants.MarketPlaceBaseUrl` / `MarketPlaceBaseUrlDev` – marketplace API base URLs, selected via the `--dev`
-      flag on marketplace commands.
-    - `Constants.MoBroServiceBaseUrl` – local MoBro service endpoint (`http://localhost:42069/api`).
-    - `Constants.PluginConfigFile` (`mobro_plugin_config.json`) and `Constants.BuildInfoFile` (`build_info.json`) –
-      well-known plugin metadata file names read/written during publish.
-    - `Constants.DefaultPluginAssembly` (`Plugin.dll`) – expected plugin entry assembly name.
+Use placeholders such as `key` for marketplace API keys in code, tests and examples. Real keys stay out of the repo.
