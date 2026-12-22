@@ -51,7 +51,23 @@ internal sealed class MarketplacePublishAction
     var versionApi = _apiClientFactory.CreateMarketplacePluginVersionApi(args.Dev);
 
     // check marketplace for the plugin => create if not exists
-    var plugin = GetOrCreatePlugin(pluginApi, versionApi, args.ApiKey, meta, args.Zip);
+    var plugin = FindPlugin(pluginApi, args.ApiKey, meta);
+    if (plugin == null)
+    {
+      plugin = CreatePlugin(pluginApi, args.ApiKey, meta, args.Zip);
+    }
+    else
+    {
+      // check if this specific version is already published, before changing the live listing
+      if (CheckVersionExists(versionApi, args.ApiKey, meta))
+      {
+        // TODO ask to update (include dangerous warning that old install will not see update)
+        throw new Exception(
+          $"Version {VersionString(meta.Version)} already exists in marketplace for plugin '{plugin.Name}'");
+      }
+
+      UpdatePluginIfChanged(pluginApi, args.ApiKey, meta, plugin);
+    }
 
     // create resource
     var resource = CreateResource(resourceApi, args.ApiKey, args.Zip);
@@ -94,10 +110,9 @@ internal sealed class MarketplacePublishAction
       }).GetAwaiter().GetResult());
   }
 
-  private PluginDto GetOrCreatePlugin(IMarketplacePluginApi pluginApi, IMarketplacePluginVersionApi versionApi,
-    string apiKey, PluginMeta meta, string zipPath)
+  private PluginDto? FindPlugin(IMarketplacePluginApi pluginApi, string apiKey, PluginMeta meta)
   {
-    var plugin = _cliConsole.Execute(
+    return _cliConsole.Execute(
       $"Checking marketplace for plugin '{meta.Name}'",
       () =>
       {
@@ -116,40 +131,32 @@ internal sealed class MarketplacePublishAction
 
         return null;
       });
+  }
 
-    if (plugin != null)
+  private void UpdatePluginIfChanged(IMarketplacePluginApi pluginApi, string apiKey, PluginMeta meta, PluginDto plugin)
+  {
+    // values that are not set can be null in the marketplace, but are empty in meta
+    if (!string.Equals(plugin.DisplayName ?? "", meta.DisplayName) ||
+        !string.Equals(plugin.Description ?? "", meta.Description) ||
+        !string.Equals(plugin.HomepageUrl ?? "", meta.HomepageUrl) ||
+        !string.Equals(plugin.RepositoryUrl ?? "", meta.RepositoryUrl) ||
+        !plugin.Tags.SequenceEqual(meta.Tags))
     {
-      // check if this specific version is already published, before changing the live listing
-      if (CheckVersionExists(versionApi, apiKey, meta))
+      _cliConsole.PrintLine("Updating plugin data");
+      pluginApi.Update(apiKey, meta.Name, new UpdatePluginDto
       {
-        // TODO ask to update (include dangerous warning that old install will not see update)
-        throw new Exception(
-          $"Version {VersionString(meta.Version)} already exists in marketplace for plugin '{plugin.Name}'");
-      }
-
-      // update the plugin data if changed (values that are not set can be null in the marketplace, but are empty in meta)
-      if (!string.Equals(plugin.DisplayName ?? "", meta.DisplayName) ||
-          !string.Equals(plugin.Description ?? "", meta.Description) ||
-          !string.Equals(plugin.HomepageUrl ?? "", meta.HomepageUrl) ||
-          !string.Equals(plugin.RepositoryUrl ?? "", meta.RepositoryUrl) ||
-          !plugin.Tags.SequenceEqual(meta.Tags))
-      {
-        _cliConsole.PrintLine("Updating plugin data");
-        pluginApi.Update(apiKey, meta.Name, new UpdatePluginDto
-        {
-          Publish = plugin.Published,
-          DisplayName = string.IsNullOrWhiteSpace(meta.DisplayName) ? null : meta.DisplayName,
-          Description = string.IsNullOrWhiteSpace(meta.Description) ? null : meta.Description,
-          Tags = meta.Tags.Length == 0 ? null : meta.Tags,
-          HomepageUrl = string.IsNullOrWhiteSpace(meta.HomepageUrl) ? null : meta.HomepageUrl,
-          RepositoryUrl = string.IsNullOrWhiteSpace(meta.RepositoryUrl) ? null : meta.RepositoryUrl,
-        }).GetAwaiter().GetResult();
-      }
-
-      return plugin;
+        Publish = plugin.Published,
+        DisplayName = string.IsNullOrWhiteSpace(meta.DisplayName) ? null : meta.DisplayName,
+        Description = string.IsNullOrWhiteSpace(meta.Description) ? null : meta.Description,
+        Tags = meta.Tags.Length == 0 ? null : meta.Tags,
+        HomepageUrl = string.IsNullOrWhiteSpace(meta.HomepageUrl) ? null : meta.HomepageUrl,
+        RepositoryUrl = string.IsNullOrWhiteSpace(meta.RepositoryUrl) ? null : meta.RepositoryUrl,
+      }).GetAwaiter().GetResult();
     }
+  }
 
-    // plugin does not exist in marketplace
+  private PluginDto CreatePlugin(IMarketplacePluginApi pluginApi, string apiKey, PluginMeta meta, string zipPath)
+  {
     if (!_cliConsole.Confirm($"Plugin '{meta.Name}' does not exist in marketplace. Create?"))
     {
       throw new Exception("Plugin publish to marketplace cancelled");
@@ -162,7 +169,7 @@ internal sealed class MarketplacePublishAction
     var installNoticePath = FindOrPromptFile(zipPath, "install notice",
       "Notice to show on first install (path to markdown file, optional): ", InstallNoticeFileName);
 
-    plugin = _cliConsole.Execute("Creating plugin in marketplace", () =>
+    var plugin = _cliConsole.Execute("Creating plugin in marketplace", () =>
     {
       return pluginApi.Create(apiKey, new CreatePluginDto
       {
