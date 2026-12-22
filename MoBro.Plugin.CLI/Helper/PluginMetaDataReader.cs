@@ -23,31 +23,8 @@ internal class PluginMetaDataReader : IPluginMetaDataReader
     var jsonDocument = JsonDocument.Parse(File.ReadAllText(configPath));
     var localization = ReadLocalizationFromProject(jsonDocument, path);
 
-    var name = ReadAttribute(jsonDocument, "name");
-    var displayName = ReadAttribute(jsonDocument, "displayName", "");
-    displayName = ResolveLocalizationKey(displayName, localization) ?? "";
-    var description = ReadAttribute(jsonDocument, "description", "");
-    description = ResolveLocalizationKey(description, localization) ?? "";
-    var assemblyName = ReadAttribute(jsonDocument, "assembly", Constants.DefaultPluginAssembly);
-    var homepageUrl = ReadAttribute(jsonDocument, "homepage", "");
-    var repositoryUrl = ReadAttribute(jsonDocument, "repository", "");
-    var tags = ReadAttributeArray(jsonDocument, "tags");
-    var dependencies = ReadDependencies(jsonDocument, localization);
-    var version = CsprojReader.ParsePluginVersion(path);
-    var sdkVersion = CsprojReader.ParsePluginSdkVersion(path);
-
-    return new PluginMeta(
-      name,
-      displayName,
-      description,
-      assemblyName,
-      homepageUrl,
-      repositoryUrl,
-      tags,
-      version,
-      sdkVersion,
-      dependencies
-    );
+    return CreateMeta(jsonDocument, localization, CsprojReader.ParsePluginVersion(path),
+      CsprojReader.ParsePluginSdkVersion(path));
   }
 
   public PluginMeta FromZip(string path)
@@ -55,54 +32,36 @@ internal class PluginMetaDataReader : IPluginMetaDataReader
     if (!File.Exists(path)) throw new Exception("Specified file does not exist at: " + path);
     if (!path.EndsWith(".zip")) throw new Exception("Invalid file at: " + path);
 
-    string name;
-    string displayName;
-    string description;
-    string assemblyName;
-    string homepageUrl;
-    string repositoryUrl;
-    string[] tags;
-    PluginDependency[] dependencies;
-    Version version;
-    Version sdkVersion;
-    using (var archive = ZipFile.OpenRead(path))
-    {
-      var configEntry = archive.Entries.FirstOrDefault(e => e.Name == Constants.PluginConfigFile) ??
-                        throw new Exception("Invalid plugin .zip");
-      using (var reader = new StreamReader(configEntry.Open()))
-      {
-        var jsonDocument = JsonDocument.Parse(reader.ReadToEnd());
-        var localization = ReadLocalizationFromZip(jsonDocument, archive);
+    using var archive = ZipFile.OpenRead(path);
+    var configEntry = archive.Entries.FirstOrDefault(e => e.Name == Constants.PluginConfigFile) ??
+                      throw new Exception("Invalid plugin .zip");
+    using var reader = new StreamReader(configEntry.Open());
+    var jsonDocument = JsonDocument.Parse(reader.ReadToEnd());
+    var localization = ReadLocalizationFromZip(jsonDocument, archive);
 
-        name = ReadAttribute(jsonDocument, "name");
-        displayName = ReadAttribute(jsonDocument, "displayName", "");
-        displayName = ResolveLocalizationKey(displayName, localization) ?? "";
-        description = ReadAttribute(jsonDocument, "description", "");
-        description = ResolveLocalizationKey(description, localization) ?? "";
-        assemblyName = ReadAttribute(jsonDocument, "assembly", Constants.DefaultPluginAssembly);
-        homepageUrl = ReadAttribute(jsonDocument, "homepage", "");
-        repositoryUrl = ReadAttribute(jsonDocument, "repository", "");
-        tags = ReadAttributeArray(jsonDocument, "tags");
-        dependencies = ReadDependencies(jsonDocument, localization);
-      }
+    return CreateMeta(jsonDocument, localization, PluginVersionFromZip(archive, ReadAssemblyName(jsonDocument)),
+      SdkVersionFromZip(archive));
+  }
 
-      version = PluginVersionFromZip(archive, assemblyName);
-      sdkVersion = SdkVersionFromZip(archive);
-    }
-
+  private static PluginMeta CreateMeta(JsonDocument jsonDocument, Dictionary<string, string> localization,
+    Version version, Version sdkVersion)
+  {
     return new PluginMeta(
-      name,
-      displayName,
-      description,
-      assemblyName,
-      homepageUrl,
-      repositoryUrl,
-      tags,
+      ReadAttribute(jsonDocument, "name"),
+      ResolveLocalizationKey(ReadAttribute(jsonDocument, "displayName", ""), localization) ?? "",
+      ResolveLocalizationKey(ReadAttribute(jsonDocument, "description", ""), localization) ?? "",
+      ReadAssemblyName(jsonDocument),
+      ReadAttribute(jsonDocument, "homepage", ""),
+      ReadAttribute(jsonDocument, "repository", ""),
+      ReadAttributeArray(jsonDocument, "tags"),
       version,
       sdkVersion,
-      dependencies
+      ReadDependencies(jsonDocument, localization)
     );
   }
+
+  private static string ReadAssemblyName(JsonDocument jsonDocument) =>
+    ReadAttribute(jsonDocument, "assembly", Constants.DefaultPluginAssembly);
 
   private static Version PluginVersionFromZip(ZipArchive archive, string assemblyName)
   {
@@ -133,26 +92,9 @@ internal class PluginMetaDataReader : IPluginMetaDataReader
   {
     var buildInfoJson = archive.Entries.FirstOrDefault(e => e.Name == Constants.BuildInfoFile) ??
                         throw new Exception("Invalid plugin .zip");
-    var tempBuildInfoJson = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
-
-    try
-    {
-      using (var stream = buildInfoJson.Open())
-      using (var fileStream = File.Create(tempBuildInfoJson))
-      {
-        stream.CopyTo(fileStream);
-      }
-
-      var parsedVersion = ParseBuildInfo(tempBuildInfoJson).SdkVersion;
-      return new Version(parsedVersion.Major, parsedVersion.Minor, parsedVersion.Build);
-    }
-    finally
-    {
-      if (File.Exists(tempBuildInfoJson))
-      {
-        File.Delete(tempBuildInfoJson);
-      }
-    }
+    using var stream = buildInfoJson.Open();
+    var buildInfo = JsonSerializer.Deserialize<BuildInfo>(stream) ?? throw new Exception("Failed to parse build info");
+    return buildInfo.SdkVersion;
   }
 
   private static Dictionary<string, string> ReadLocalizationFromProject(JsonDocument jsonDocument, string projectPath)
@@ -254,16 +196,5 @@ internal class PluginMetaDataReader : IPluginMetaDataReader
   {
     var assemblyName = AssemblyName.GetAssemblyName(assemblyPath);
     return assemblyName.Version ?? throw new Exception("Failed to determine assembly version");
-  }
-
-  private static BuildInfo ParseBuildInfo(string path)
-  {
-    if (!File.Exists(path))
-    {
-      throw new Exception("Build info file missing in project");
-    }
-
-    var jsonContent = File.ReadAllText(path);
-    return JsonSerializer.Deserialize<BuildInfo>(jsonContent) ?? throw new Exception("Failed to parse build info");
   }
 }

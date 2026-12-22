@@ -70,6 +70,10 @@ public class PluginMetaDataReaderTests
       Assert.Equal("modbros_aida64", meta.Name);
       Assert.Equal("AIDA64", meta.DisplayName);
       Assert.Equal("Integrates metrics from AIDA64 Extreme via shared memory", meta.Description);
+      Assert.Equal("https://faq.mobro.app/mobro/plugins/aida", meta.HomepageUrl);
+      Assert.Equal("https://github.com/ModBros/mobro-plugin-aida64", meta.RepositoryUrl);
+      Assert.Equal(["aida", "aida64", "hardware", "system", "extreme"], meta.Tags);
+      Assert.Equal(new Version(4, 5, 6), meta.SdkVersion);
 
       var dependency = Assert.Single(meta.Dependencies);
       Assert.Equal("AIDA64", dependency.Label);
@@ -165,6 +169,10 @@ public class PluginMetaDataReaderTests
       Assert.Equal("modbros_aida64", meta.Name);
       Assert.Equal("AIDA64", meta.DisplayName);
       Assert.Equal("Integrates metrics from AIDA64 Extreme via shared memory", meta.Description);
+      Assert.Equal("https://faq.mobro.app/mobro/plugins/aida", meta.HomepageUrl);
+      Assert.Equal("https://github.com/ModBros/mobro-plugin-aida64", meta.RepositoryUrl);
+      Assert.Equal(["aida", "aida64", "hardware", "system", "extreme"], meta.Tags);
+      Assert.Equal(new Version(4, 5, 6), meta.SdkVersion);
 
       var dependency = Assert.Single(meta.Dependencies);
       Assert.Equal("AIDA64", dependency.Label);
