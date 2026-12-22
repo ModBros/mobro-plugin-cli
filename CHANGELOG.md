@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `marketplace-update-logo`, `marketplace-update-store-page` and `marketplace-update-install-notice` no longer also run
   `marketplace-update-info` and prompt for the general plugin information
 - `publish` and `install` no longer fail if the path to the project contains spaces
+- `marketplace-publish` no longer updates the plugin's marketplace data if the version already exists
 
 ## 1.2.0 - 2026-08-02
 

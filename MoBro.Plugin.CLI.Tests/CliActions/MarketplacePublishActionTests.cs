@@ -514,6 +514,9 @@ public class MarketplacePublishActionTests
       // Act & Assert
       var ex = Assert.Throws<Exception>(() => _sut.Invoke(args));
       Assert.Contains("already exists", ex.Message);
+      // a rejected publish must not touch the live listing, even though its data differs from the .zip
+      _pluginApiMock.Verify(
+        x => x.Update(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<UpdatePluginDto>()), Times.Never);
     }
     finally
     {

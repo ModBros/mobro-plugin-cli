@@ -51,15 +51,7 @@ internal sealed class MarketplacePublishAction
     var versionApi = _apiClientFactory.CreateMarketplacePluginVersionApi(args.Dev);
 
     // check marketplace for the plugin => create if not exists
-    var plugin = GetOrCreatePlugin(pluginApi, args.ApiKey, meta, args.Zip);
-
-    // check if this specific version is already published
-    if (CheckVersionExists(versionApi, args.ApiKey, meta))
-    {
-      // TODO ask to update (include dangerous warning that old install will not see update)
-      throw new Exception(
-        $"Version {VersionString(meta.Version)} already exists in marketplace for plugin '{plugin.Name}'");
-    }
+    var plugin = GetOrCreatePlugin(pluginApi, versionApi, args.ApiKey, meta, args.Zip);
 
     // create resource
     var resource = CreateResource(resourceApi, args.ApiKey, args.Zip);
@@ -102,7 +94,8 @@ internal sealed class MarketplacePublishAction
       }).GetAwaiter().GetResult());
   }
 
-  private PluginDto GetOrCreatePlugin(IMarketplacePluginApi pluginApi, string apiKey, PluginMeta meta, string zipPath)
+  private PluginDto GetOrCreatePlugin(IMarketplacePluginApi pluginApi, IMarketplacePluginVersionApi versionApi,
+    string apiKey, PluginMeta meta, string zipPath)
   {
     var plugin = _cliConsole.Execute(
       $"Checking marketplace for plugin '{meta.Name}'",
@@ -126,14 +119,21 @@ internal sealed class MarketplacePublishAction
 
     if (plugin != null)
     {
-      // plugin already exists in marketplace
+      // check if this specific version is already published, before changing the live listing
+      if (CheckVersionExists(versionApi, apiKey, meta))
+      {
+        // TODO ask to update (include dangerous warning that old install will not see update)
+        throw new Exception(
+          $"Version {VersionString(meta.Version)} already exists in marketplace for plugin '{plugin.Name}'");
+      }
+
+      // update the plugin data if changed
       if (!string.Equals(plugin.DisplayName, meta.DisplayName) ||
           !string.Equals(plugin.Description, meta.Description) ||
           !string.Equals(plugin.HomepageUrl, meta.HomepageUrl) ||
           !string.Equals(plugin.RepositoryUrl, meta.RepositoryUrl) ||
           !plugin.Tags.SequenceEqual(meta.Tags))
       {
-        // one or more properties have changed => update
         _cliConsole.PrintLine("Updating plugin data");
         pluginApi.Update(apiKey, meta.Name, new UpdatePluginDto
         {
