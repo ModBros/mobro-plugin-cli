@@ -99,6 +99,37 @@ public class PublishActionTests
   }
 
   [Fact]
+  public void Invoke_ShouldKeepExistingZip_WhenPublishFails()
+  {
+    // Arrange
+    var outputDir = Directory.CreateTempSubdirectory().FullName;
+    var args = new PublishArgs { Path = "my-project", Output = outputDir };
+    var meta = new PluginMeta("test-plugin", "Test Plugin", "Desc", "Assembly", "http://home", "http://repo",
+      Array.Empty<string>(), new Version(1, 0, 0), new Version(1, 0, 0), Array.Empty<PluginDependency>());
+    var zipFile = Path.Combine(outputDir, "test-plugin_1.0.0.zip");
+    File.WriteAllText(zipFile, "last good build");
+
+    try
+    {
+      _consoleHelperMock.Setup(x => x.Execute(It.IsAny<string>(), It.IsAny<Func<PluginMeta>>()))
+        .Returns((string msg, Func<PluginMeta> action) => action());
+      _consoleHelperMock.Setup(x => x.Execute(It.IsAny<string>(), It.IsAny<Action>()))
+        .Callback((string msg, Action action) => action());
+      _consoleHelperMock.Setup(x => x.Confirm(It.IsAny<string>())).Returns(true);
+      _pluginMetaHelperMock.Setup(x => x.FromProject(args.Path)).Returns(meta);
+      _pluginPublishHelperMock.Setup(x => x.Publish(args.Path, zipFile, meta)).Throws(new Exception("build failed"));
+
+      // Act & Assert
+      Assert.Throws<Exception>(() => _sut.Invoke(args));
+      Assert.Equal("last good build", File.ReadAllText(zipFile));
+    }
+    finally
+    {
+      Directory.Delete(outputDir, true);
+    }
+  }
+
+  [Fact]
   public void Invoke_ShouldThrow_WhenZipFileExistsAndUserDeclinesOverride()
   {
     // Arrange

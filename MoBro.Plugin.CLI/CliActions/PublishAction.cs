@@ -40,8 +40,6 @@ internal sealed class PublishAction
       {
         throw new Exception("Plugin publish cancelled");
       }
-
-      File.Delete(zipFile);
     }
 
     // publish plugin 

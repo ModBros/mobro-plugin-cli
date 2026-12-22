@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `marketplace-publish` no longer updates the plugin's marketplace data if the version already exists
 - `marketplace-publish` checks the logo, store page and install notice files before creating a new plugin
 - `install` no longer replaces an installed plugin without asking if the response from MoBro can't be read
+- `publish` keeps an existing .zip file if the build fails
 
 ## 1.2.0 - 2026-08-02
 
