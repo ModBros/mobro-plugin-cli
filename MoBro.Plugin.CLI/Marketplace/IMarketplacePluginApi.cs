@@ -16,9 +16,6 @@ internal interface IMarketplacePluginApi
   [Patch("/item/plugin/{plugin}")]
   Task<PluginDto> Update([Header("x-api-key")] string apiKey, string plugin, [Body] UpdatePluginDto body);
 
-  [Delete("/item/plugin/{plugin}")]
-  Task Unpublish([Header("x-api-key")] string apiKey, string plugin);
-
   [Multipart]
   [Put("/item/plugin/{plugin}/logo")]
   Task SetLogo([Header("x-api-key")] string apiKey, string plugin, StreamPart file);
@@ -28,7 +25,4 @@ internal interface IMarketplacePluginApi
 
   [Put("/item/plugin/{plugin}/installnotice")]
   Task SetInstallNotice([Header("x-api-key")] string apiKey, string plugin, [Body] string markdown);
-
-  [Delete("/item/plugin/{plugin}/logo")]
-  Task RemoveLogo([Header("x-api-key")] string apiKey, string plugin);
 }

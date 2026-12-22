@@ -17,9 +17,6 @@ internal static class PluginHelper
     if (string.IsNullOrWhiteSpace(args.Plugin)) throw new Exception("Invalid plugin");
     if (string.IsNullOrWhiteSpace(args.ApiKey)) throw new Exception("Invalid ApiKey");
 
-    // create api client
-    var baseUrl = args.Dev ? Constants.MarketPlaceBaseUrlDev : Constants.MarketPlaceBaseUrl;
-
     // get plugin meta data
     return cliConsole.Execute(
       "Checking for plugin",
