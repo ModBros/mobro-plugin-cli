@@ -1,4 +1,5 @@
-﻿using System.IO.Compression;
+﻿using System.Diagnostics.CodeAnalysis;
+using System.IO.Compression;
 using System.Reflection;
 using System.Text.Json;
 using MoBro.Plugin.Cli.Model;
@@ -48,8 +49,8 @@ internal class PluginMetaDataReader : IPluginMetaDataReader
   {
     return new PluginMeta(
       ReadAttribute(jsonDocument, "name"),
-      ResolveLocalizationKey(ReadAttribute(jsonDocument, "displayName", ""), localization) ?? "",
-      ResolveLocalizationKey(ReadAttribute(jsonDocument, "description", ""), localization) ?? "",
+      ResolveLocalizationKey(ReadAttribute(jsonDocument, "displayName", ""), localization),
+      ResolveLocalizationKey(ReadAttribute(jsonDocument, "description", ""), localization),
       ReadAssemblyName(jsonDocument),
       ReadAttribute(jsonDocument, "homepage", ""),
       ReadAttribute(jsonDocument, "repository", ""),
@@ -155,6 +156,7 @@ internal class PluginMetaDataReader : IPluginMetaDataReader
       .ToArray();
   }
 
+  [return: NotNullIfNotNull(nameof(value))]
   private static string? ResolveLocalizationKey(string? value, Dictionary<string, string> localization)
   {
     return string.IsNullOrWhiteSpace(value) ? value : localization.GetValueOrDefault(value, value);
