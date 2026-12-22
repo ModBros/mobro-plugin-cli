@@ -482,6 +482,44 @@ public class MarketplacePublishActionTests
     }
   }
 
+  [Theory]
+  [InlineData("logo")]
+  [InlineData("store page")]
+  [InlineData("first install")]
+  public void Invoke_ShouldNotCreatePlugin_WhenPromptedFileDoesNotExist(string prompt)
+  {
+    // Arrange
+    var tempDir = Directory.CreateTempSubdirectory().FullName;
+    var args = new MarketplacePublishArgs { Zip = Path.Combine(tempDir, "plugin.zip"), ApiKey = "key" };
+    File.WriteAllText(args.Zip, "dummy zip");
+
+    var meta = new PluginMeta(
+      "test-plugin", "Display Name", "Description", "Assembly",
+      "http://home", "http://repo", ["tag1"], new Version(1, 0, 0),
+      new Version(2, 0, 0), Array.Empty<PluginDependency>());
+    _metaReaderMock.Setup(x => x.FromZip(args.Zip)).Returns(meta);
+
+    var getPluginResponseMock = new Mock<IApiResponse<PluginDto>>();
+    getPluginResponseMock.SetupGet(x => x.StatusCode).Returns(HttpStatusCode.NotFound);
+    _pluginApiMock.Setup(x => x.Get(args.ApiKey, meta.Name)).ReturnsAsync(getPluginResponseMock.Object);
+
+    _cliConsoleMock.Setup(x => x.Confirm(It.IsAny<string>())).Returns(true);
+    _cliConsoleMock.Setup(x => x.Prompt(It.Is<string>(p => p.Contains(prompt))))
+      .Returns(Path.Combine(tempDir, "missing"));
+
+    try
+    {
+      // Act & Assert
+      var ex = Assert.Throws<Exception>(() => _sut.Invoke(args));
+      Assert.Contains("does not exist", ex.Message);
+      _pluginApiMock.Verify(x => x.Create(It.IsAny<string>(), It.IsAny<CreatePluginDto>()), Times.Never);
+    }
+    finally
+    {
+      Directory.Delete(tempDir, true);
+    }
+  }
+
   [Fact]
   public void Invoke_ShouldThrow_WhenVersionAlreadyExists()
   {

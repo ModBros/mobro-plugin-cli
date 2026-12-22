@@ -155,6 +155,13 @@ internal sealed class MarketplacePublishAction
       throw new Exception("Plugin publish to marketplace cancelled");
     }
 
+    // collect and check all files first, so that a wrong path does not leave a half-configured plugin behind
+    var logoPath = FindOrPromptFile(zipPath, "logo", "Plugin logo (path to image, optional): ", LogoFileNames);
+    var storePagePath = FindOrPromptFile(zipPath, "store page",
+      "Marketplace store page (path to markdown file, optional): ", StorePageFileName);
+    var installNoticePath = FindOrPromptFile(zipPath, "install notice",
+      "Notice to show on first install (path to markdown file, optional): ", InstallNoticeFileName);
+
     plugin = _cliConsole.Execute("Creating plugin in marketplace", () =>
     {
       return pluginApi.Create(apiKey, new CreatePluginDto
@@ -168,108 +175,45 @@ internal sealed class MarketplacePublishAction
       }).GetAwaiter().GetResult();
     });
 
-    var logoPath = FindExistingLogo(zipPath);
-    if (logoPath is null)
-    {
-      logoPath = _cliConsole.Prompt("Plugin logo (path to image, optional): ");
-    }
-    else
-    {
-      _cliConsole.PrintLine($"Using existing logo found at '{logoPath}'");
-    }
-
-    if (logoPath is { Length: > 0 })
+    if (logoPath != null)
     {
       _cliConsole.Execute("Setting plugin logo", () =>
       {
-        if (!File.Exists(logoPath))
-        {
-          throw new Exception("Given logo file does not exist");
-        }
-
         using var fileStream = File.OpenRead(logoPath);
         var streamPart = new StreamPart(fileStream, Path.GetFileName(logoPath));
         pluginApi.SetLogo(apiKey, meta.Name, streamPart).GetAwaiter().GetResult();
       });
     }
 
-    var storePagePath = FindExistingStorePage(zipPath);
-    if (storePagePath is null)
-    {
-      storePagePath = _cliConsole.Prompt("Marketplace store page (path to markdown file, optional): ");
-    }
-    else
-    {
-      _cliConsole.PrintLine($"Using existing store page found at '{storePagePath}'");
-    }
-
-    if (storePagePath is { Length: > 0 })
+    if (storePagePath != null)
     {
       _cliConsole.Execute("Setting marketplace store page", () =>
-      {
-        if (!File.Exists(storePagePath))
-        {
-          throw new Exception("Specified file does not exist");
-        }
-
-        var fileContent = File.ReadAllText(storePagePath);
-        pluginApi.SetStorePage(apiKey, meta.Name, fileContent).GetAwaiter().GetResult();
-      });
+        pluginApi.SetStorePage(apiKey, meta.Name, File.ReadAllText(storePagePath)).GetAwaiter().GetResult());
     }
 
-    var installNotice = FindExistingInstallNotice(zipPath);
-    if (installNotice is null)
-    {
-      installNotice = _cliConsole.Prompt("Notice to show on first install (path to markdown file, optional): ");
-    }
-    else
-    {
-      _cliConsole.PrintLine($"Using existing install notice found at '{installNotice}'");
-    }
-
-    if (installNotice is { Length: > 0 })
+    if (installNoticePath != null)
     {
       _cliConsole.Execute("Setting marketplace install notice", () =>
-      {
-        if (!File.Exists(installNotice))
-        {
-          throw new Exception("Specified file does not exist");
-        }
-
-        var fileContent = File.ReadAllText(installNotice);
-        pluginApi.SetInstallNotice(apiKey, meta.Name, fileContent).GetAwaiter().GetResult();
-      });
+        pluginApi.SetInstallNotice(apiKey, meta.Name, File.ReadAllText(installNoticePath)).GetAwaiter().GetResult());
     }
 
     return plugin;
   }
 
-  private static string? FindExistingLogo(string zipPath)
+  private string? FindOrPromptFile(string zipPath, string label, string prompt, params string[] fileNames)
   {
-    var rootDir = Path.GetDirectoryName(Path.GetFullPath(zipPath));
-    if (string.IsNullOrWhiteSpace(rootDir)) return null;
+    var rootDir = Path.GetDirectoryName(Path.GetFullPath(zipPath)) ?? "";
+    var existing = fileNames.Select(fileName => Path.Combine(rootDir, fileName)).FirstOrDefault(File.Exists);
+    if (existing != null)
+    {
+      _cliConsole.PrintLine($"Using existing {label} found at '{existing}'");
+      return existing;
+    }
 
-    return LogoFileNames
-      .Select(fileName => Path.Combine(rootDir, fileName))
-      .FirstOrDefault(File.Exists);
-  }
-
-  private static string? FindExistingStorePage(string zipPath)
-  {
-    var rootDir = Path.GetDirectoryName(Path.GetFullPath(zipPath));
-    if (string.IsNullOrWhiteSpace(rootDir)) return null;
-
-    var storePagePath = Path.Combine(rootDir, StorePageFileName);
-    return File.Exists(storePagePath) ? storePagePath : null;
-  }
-
-  private static string? FindExistingInstallNotice(string zipPath)
-  {
-    var rootDir = Path.GetDirectoryName(Path.GetFullPath(zipPath));
-    if (string.IsNullOrWhiteSpace(rootDir)) return null;
-
-    var installNoticePath = Path.Combine(rootDir, InstallNoticeFileName);
-    return File.Exists(installNoticePath) ? installNoticePath : null;
+    var path = _cliConsole.Prompt(prompt);
+    if (string.IsNullOrWhiteSpace(path)) return null;
+    if (!File.Exists(path)) throw new Exception($"Specified {label} file does not exist: {path}");
+    return path;
   }
 
   private ResourceDto CreateResource(IMarketplaceResourceApi resourceApi, string apiKey, string file)
