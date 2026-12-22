@@ -27,4 +27,42 @@ public class PluginPublisherTests
       Directory.Delete(Path.GetDirectoryName(projectPath)!, true);
     }
   }
+
+  [Fact]
+  public void Publish_ShouldCreateZip_WhenPathsContainSpaces()
+  {
+    var root = Directory.CreateTempSubdirectory().FullName;
+    var projectPath = Directory.CreateDirectory(Path.Combine(root, "my plugin")).FullName;
+    // the SDK reference is only read for its version => never restored
+    File.WriteAllText(Path.Combine(projectPath, "Plugin.csproj"), """
+      <Project Sdk="Microsoft.NET.Sdk">
+        <PropertyGroup>
+          <TargetFramework>net10.0</TargetFramework>
+          <Version>1.2.3</Version>
+        </PropertyGroup>
+        <ItemGroup>
+          <PackageReference Include="MoBro.Plugin.SDK" Version="4.5.6" Condition="false" />
+          <None Update="mobro_plugin_config.json" CopyToOutputDirectory="Always" />
+        </ItemGroup>
+      </Project>
+      """);
+    File.WriteAllText(Path.Combine(projectPath, "mobro_plugin_config.json"), """{ "name": "publish_test" }""");
+    File.WriteAllText(Path.Combine(projectPath, "Plugin.cs"), "public class Plugin;");
+    var zipFile = Path.Combine(root, "my output", "plugin.zip");
+
+    try
+    {
+      var reader = new PluginMetaDataReader();
+      new PluginPublisher().Publish(projectPath, zipFile, reader.FromProject(projectPath));
+
+      var meta = reader.FromZip(zipFile);
+      Assert.Equal("publish_test", meta.Name);
+      Assert.Equal(new Version(1, 2, 3), meta.Version);
+      Assert.Equal(new Version(4, 5, 6), meta.SdkVersion);
+    }
+    finally
+    {
+      Directory.Delete(root, true);
+    }
+  }
 }
