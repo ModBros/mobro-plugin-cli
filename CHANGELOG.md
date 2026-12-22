@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `marketplace-publish` checks the logo, store page and install notice files before creating a new plugin
 - `install` no longer replaces an installed plugin without asking if the response from MoBro can't be read
 - `publish` keeps an existing .zip file if the build fails
+- The CLI no longer fails to start if only a newer .NET version than 10 is installed
 - Accept plugin and SDK versions without a third number (e.g. `1.2`) and show a clear message for invalid versions
 
 ## 1.2.0 - 2026-08-02
