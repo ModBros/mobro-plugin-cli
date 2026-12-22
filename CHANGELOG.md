@@ -10,6 +10,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Tags are optional and configuation is no longer reported as invalid on missing tags fields
+- `marketplace-update-logo`, `marketplace-update-store-page` and `marketplace-update-install-notice` no longer also run
+  `marketplace-update-info` and prompt for the general plugin information
+- `publish` and `install` no longer fail if the path to the project contains spaces
 
 ## 1.2.0 - 2026-08-02
 

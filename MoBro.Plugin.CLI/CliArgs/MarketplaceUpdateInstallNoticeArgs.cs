@@ -3,7 +3,7 @@
 namespace MoBro.Plugin.Cli.CliArgs;
 
 [Verb("marketplace-update-install-notice", HelpText = "Update the install notice of a plugin in the MoBro marketplace")]
-internal sealed class MarketplaceUpdateInstallNoticeArgs : MarketplaceUpdateArgs
+internal sealed class MarketplaceUpdateInstallNoticeArgs : MarketplaceUpdateBaseArgs
 {
   [Option(
     longName: "install-notice-file",

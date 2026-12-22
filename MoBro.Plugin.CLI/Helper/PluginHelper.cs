@@ -10,7 +10,7 @@ internal static class PluginHelper
   internal static PluginDto GetExistingPluginOrThrow(
     IMarketplacePluginApi pluginApi,
     ICliConsole cliConsole,
-    MarketplaceUpdateArgs args
+    MarketplaceUpdateBaseArgs args
   )
   {
     // input validation

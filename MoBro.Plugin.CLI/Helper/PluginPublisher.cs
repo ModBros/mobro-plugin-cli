@@ -87,21 +87,30 @@ internal class PluginPublisher : IPluginPublisher
     File.WriteAllText(buildFilePath, jsonContent);
   }
 
-  private static Process PublishProcess(string projectPath, string outputPath)
+  internal static Process PublishProcess(string projectPath, string outputPath)
   {
     var framework = CsprojReader.ParseTargetFramework(projectPath);
     var process = new Process();
     process.StartInfo.FileName = "dotnet";
-    process.StartInfo.Arguments = "publish " +
-                                  $"--framework {framework} " +
-                                  "--runtime win-x64 " +
-                                  "--self-contained false " +
-                                  "--configuration Release " +
-                                  "-p:DebugType=None " +
-                                  "-p:DebugSymbols=false " +
-                                  "-p:GenerateRuntimeConfigurationFiles=false " +
-                                  $"--output {outputPath} " +
-                                  $"{projectPath}";
+    // passed as a list, so that paths containing spaces are quoted
+    string[] arguments =
+    [
+      "publish",
+      "--framework", framework,
+      "--runtime", "win-x64",
+      "--self-contained", "false",
+      "--configuration", "Release",
+      "-p:DebugType=None",
+      "-p:DebugSymbols=false",
+      "-p:GenerateRuntimeConfigurationFiles=false",
+      "--output", outputPath,
+      projectPath
+    ];
+    foreach (var argument in arguments)
+    {
+      process.StartInfo.ArgumentList.Add(argument);
+    }
+
     process.StartInfo.UseShellExecute = false;
     process.StartInfo.CreateNoWindow = true;
     return process;

@@ -3,7 +3,7 @@
 namespace MoBro.Plugin.Cli.CliArgs;
 
 [Verb("marketplace-update-logo", HelpText = "Update the logo on a plugin in the MoBro marketplace")]
-internal sealed class MarketplaceUpdateLogoArgs : MarketplaceUpdateArgs
+internal sealed class MarketplaceUpdateLogoArgs : MarketplaceUpdateBaseArgs
 {
   [Option(
     longName: "logo-file",
