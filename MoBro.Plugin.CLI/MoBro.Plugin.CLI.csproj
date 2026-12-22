@@ -15,7 +15,7 @@
         <RollForward>Major</RollForward>
         <LangVersion>14</LangVersion>
         <RootNamespace>MoBro.Plugin.Cli</RootNamespace>
-        <VersionPrefix>1.2.0</VersionPrefix>
+        <VersionPrefix>1.2.1</VersionPrefix>
         <Nullable>enable</Nullable>
         <ImplicitUsings>enable</ImplicitUsings>
         <GeneratePackageOnBuild>true</GeneratePackageOnBuild>
