@@ -122,8 +122,8 @@ values set there.
 
 ## Support
 
-Questions or problems? Visit us on [Discord](https://discord.com/invite/DSNX4ds) or in the
-[forum](https://www.mod-bros.com/en/forum). For changes between versions, see the [changelog](CHANGELOG.md).
+Questions or problems? Visit us on [Discord](https://discord.com/invite/DSNX4ds). For changes between versions, see the
+[changelog](CHANGELOG.md).
 
 ## License
 
