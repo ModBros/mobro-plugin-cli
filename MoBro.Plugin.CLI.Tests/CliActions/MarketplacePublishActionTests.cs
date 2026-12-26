@@ -668,6 +668,60 @@ public class MarketplacePublishActionTests
     _resourceApiMock.Verify(x => x.Create(It.IsAny<string>(), It.IsAny<StreamPart>()), Times.Never);
   }
 
+  [Theory]
+  [InlineData(null, new[] { "WINDOWS" }, null)]
+  [InlineData(new[] { "windows" }, new[] { "WINDOWS" }, new[] { "LINUX" })]
+  [InlineData(new[] { "linux" }, new[] { "LINUX" }, new[] { "WINDOWS" })]
+  [InlineData(new[] { "windows", "linux" }, new[] { "WINDOWS", "LINUX" }, null)]
+  public void Invoke_ShouldPublishForThePlatformsOfThePlugin(string[]? platforms, string[] supported,
+    string[]? unsupported)
+  {
+    var meta = CreateMeta() with { Platforms = platforms };
+    SetupExistingPlugin(meta, new PluginDto { Name = meta.Name, Version = new Dictionary<string, string>() });
+
+    InvokeWithZip(meta);
+
+    var version = (CreatePluginVersionDto)Assert.Single(_versionApiMock.Invocations,
+      i => i.Method.Name == nameof(IMarketplacePluginVersionApi.Create)).Arguments[2]!;
+    Assert.Equal(supported, version.Platforms);
+    Assert.Equal(unsupported, version.UnsupportedPlatforms);
+    _cliConsoleMock.Verify(x => x.PrintLine(It.Is<string>(line => line.StartsWith("Platforms: "))), Times.Once);
+  }
+
+  [Theory]
+  [InlineData("WINDOWS")]
+  [InlineData("LINUX")]
+  public void Invoke_ShouldChangeNothing_WhenVersionExistsForOneOfThePlatforms(string existingPlatform)
+  {
+    var meta = CreateMeta() with { Platforms = ["windows", "linux"] };
+    SetupExistingPlugin(meta, new PluginDto { Name = meta.Name, Version = new Dictionary<string, string>() });
+    var existing = new Mock<IApiResponse<PluginVersionDto>>();
+    existing.SetupGet(x => x.IsSuccessStatusCode).Returns(true);
+    _versionApiMock.Setup(x => x.Get("key", meta.Name, existingPlatform, "1.0.0")).ReturnsAsync(existing.Object);
+
+    var ex = Assert.Throws<Exception>(() => InvokeWithZip(meta));
+
+    Assert.Contains("already exists", ex.Message);
+    _pluginApiMock.Verify(
+      x => x.Update(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<UpdatePluginDto>()), Times.Never);
+    _resourceApiMock.Verify(x => x.Create(It.IsAny<string>(), It.IsAny<StreamPart>()), Times.Never);
+  }
+
+  [Fact]
+  public void Invoke_ShouldNotCareAboutTheVersionOfAnotherPlatform()
+  {
+    // the same version can be published as one .zip file per platform
+    var meta = CreateMeta() with { Platforms = ["linux"] };
+    SetupExistingPlugin(meta, new PluginDto { Name = meta.Name, Version = new Dictionary<string, string>() });
+    SetupVersionStatus(meta, HttpStatusCode.OK, "WINDOWS");
+
+    InvokeWithZip(meta);
+
+    _versionApiMock.Verify(x => x.Create("key", meta.Name, It.IsAny<CreatePluginVersionDto>()), Times.Once);
+    _versionApiMock.Verify(x => x.Get(It.IsAny<string>(), It.IsAny<string>(), "WINDOWS", It.IsAny<string>()),
+      Times.Never);
+  }
+
   private static PluginMeta CreateMeta() => new(
     "test-plugin", "Display Name", "Description", "Assembly",
     "http://home", "http://repo", ["tag1"], new Version(1, 0, 0),
@@ -681,16 +735,17 @@ public class MarketplacePublishActionTests
     _pluginApiMock.Setup(x => x.Get("key", meta.Name)).ReturnsAsync(pluginResponseMock.Object);
 
     SetupVersionStatus(meta, HttpStatusCode.NotFound);
+    SetupVersionStatus(meta, HttpStatusCode.NotFound, "LINUX");
 
     _resourceApiMock.Setup(x => x.Create("key", It.IsAny<StreamPart>())).ReturnsAsync(
       new ResourceDto { Id = "res-id", FileName = "plugin.zip", Bytes = 1, Md5 = "md5", Sha256 = "sha256" });
   }
 
-  private void SetupVersionStatus(PluginMeta meta, HttpStatusCode status)
+  private void SetupVersionStatus(PluginMeta meta, HttpStatusCode status, string platform = "WINDOWS")
   {
     var versionResponseMock = new Mock<IApiResponse<PluginVersionDto>>();
     versionResponseMock.SetupGet(x => x.StatusCode).Returns(status);
-    _versionApiMock.Setup(x => x.Get("key", meta.Name, "WINDOWS", "1.0.0")).ReturnsAsync(versionResponseMock.Object);
+    _versionApiMock.Setup(x => x.Get("key", meta.Name, platform, "1.0.0")).ReturnsAsync(versionResponseMock.Object);
   }
 
   private void InvokeWithZip(PluginMeta meta)

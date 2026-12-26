@@ -31,6 +31,7 @@ internal sealed class PublishAction
       "Checking plugin project",
       () => _pluginMetaDataReader.FromProject(args.Path)
     );
+    PluginPlatforms.Print(_cliConsole, meta);
 
     // check for existing .zip file in output directory
     var zipFile = Path.Combine(args.Output, $"{meta.Name}_{meta.Version}.zip");

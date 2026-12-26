@@ -58,8 +58,47 @@ internal class PluginMetaDataReader : IPluginMetaDataReader
       version,
       sdkVersion,
       ReadDependencies(jsonDocument, localization)
-    );
+    )
+    {
+      Platforms = ReadPlatforms(jsonDocument)
+    };
   }
+
+  private static string[]? ReadPlatforms(JsonDocument jsonDocument)
+  {
+    if (!jsonDocument.RootElement.TryGetProperty("platforms", out var jsonElement) ||
+        jsonElement.ValueKind == JsonValueKind.Null)
+    {
+      return null;
+    }
+
+    if (jsonElement.ValueKind != JsonValueKind.Array)
+    {
+      throw InvalidPlatforms("it must be a list");
+    }
+
+    var platforms = new List<string>();
+    foreach (var element in jsonElement.EnumerateArray())
+    {
+      var platform = element.ValueKind == JsonValueKind.String ? element.GetString()! : element.GetRawText();
+      if (element.ValueKind != JsonValueKind.String || !PluginPlatforms.All.Contains(platform))
+      {
+        throw InvalidPlatforms($"unknown platform '{platform}'");
+      }
+
+      if (platforms.Contains(platform)) throw InvalidPlatforms($"'{platform}' is listed twice");
+      platforms.Add(platform);
+    }
+
+    if (platforms.Count == 0) throw InvalidPlatforms("the list is empty");
+
+    // always in the same order
+    return PluginPlatforms.All.Where(platforms.Contains).ToArray();
+  }
+
+  private static Exception InvalidPlatforms(string problem) => new(
+    $"Invalid 'platforms' in {Constants.PluginConfigFile}: {problem}. " +
+    "Use [\"windows\"], [\"linux\"] or [\"windows\", \"linux\"], in lower case");
 
   private static string ReadAssemblyName(JsonDocument jsonDocument) =>
     ReadAttribute(jsonDocument, "assembly", Constants.DefaultPluginAssembly);

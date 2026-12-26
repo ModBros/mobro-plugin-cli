@@ -68,6 +68,33 @@ Creates `[plugin_name]_[version].zip` in the output directory, which defaults to
 from the `mobro_plugin_config.json` file and the version from the `.csproj` file. The version must consist of numbers
 only, such as `1.2.3`. Suffixes such as `1.2.3-beta` are not supported.
 
+### Choose the platforms
+
+The `platforms` field in the `mobro_plugin_config.json` file tells on which systems the plugin runs:
+
+```json
+"platforms": ["windows", "linux"]
+```
+
+| `platforms`            | .zip file                                  | Marketplace                                                |
+|------------------------|--------------------------------------------|------------------------------------------------------------|
+| `["windows", "linux"]` | One for both systems                       | For Windows and Linux                                      |
+| `["windows"]`          | For Windows (`win-x64`)                    | Only for Windows, can't be installed on Linux              |
+| `["linux"]`            | For Linux (`linux-x64`)                    | Only for Linux, can't be installed on Windows              |
+| not set                | For Windows (`win-x64`)                    | Made for Windows, Linux users can try it at their own risk |
+
+Add `linux` first and then run `mobro install` on Linux to test the plugin there before you publish it. Without `linux`
+in the list, the CLI builds for Windows or refuses to install. Some hints for a plugin for both systems:
+
+- Use `OperatingSystem.IsWindows()` and `OperatingSystem.IsLinux()` where the code has to differ.
+- Native libraries of NuGet packages are included for both systems, if the package supports both. Your code has to pick
+  the right file itself if you add native libraries directly to the project.
+- A `RuntimeIdentifier` or `PublishReadyToRun` in the project file is ignored. Conditions on `RuntimeIdentifier` do not
+  apply.
+- The marketplace rejects large files. If the .zip file gets too big, build one per system: set `platforms` to
+  `["windows"]`, then to `["linux"]`, and publish both with the same version. Use a separate `--output` directory for
+  each, because the files have the same name.
+
 ### Install a plugin for testing
 
 ```
@@ -89,7 +116,7 @@ mobro marketplace-publish --api-key API_KEY .\example_plugin_0.0.1.zip
 You need an [API key](https://developer.mobro.app/plugins/in-depth/marketplace/), which you can create in the MoBro
 settings. Keep it secret: anyone with the key can publish in your name.
 
-Each version can only be published once. What else happens depends on the plugin:
+Each version can only be published once per platform. What else happens depends on the plugin:
 
 - **New plugin:** the CLI asks for confirmation and creates the listing. It uses the following files if they are in the
   same directory as the .zip file, and prompts for the missing ones:

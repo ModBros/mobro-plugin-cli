@@ -45,6 +45,23 @@ public class ApiClientFactoryTests
     Assert.Equal("# \"Title\"", _server.Body);
   }
 
+  [Theory]
+  [InlineData(null, false)]
+  [InlineData("LINUX", true)]
+  public async Task VersionApi_ShouldSendUnsupportedPlatformsOnlyIfKnown(string? unsupported, bool expected)
+  {
+    _server.Response = """{ "itemName": "p", "platforms": ["WINDOWS"], "version": "1.0.0" }""";
+
+    await _sut.CreateMarketplacePluginVersionApi(true).Create("key", "p", new CreatePluginVersionDto
+    {
+      Platforms = ["WINDOWS"], Version = "1.0.0", UnsupportedPlatforms = unsupported == null ? null : [unsupported]
+    });
+
+    Assert.Contains("\"platforms\":[\"WINDOWS\"]", _server.Body);
+    Assert.Equal(expected, _server.Body!.Contains("\"unsupportedPlatforms\":[\"LINUX\"]"));
+    Assert.Equal(expected, _server.Body.Contains("unsupportedPlatforms"));
+  }
+
   [Fact]
   public async Task ResourceApi_ShouldUploadFile()
   {

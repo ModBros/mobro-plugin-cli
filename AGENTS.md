@@ -55,6 +55,16 @@ flowchart TD
 In `UpdatePluginDto`, `null` means "leave unchanged" and an empty `Tags` array removes all tags. Send `null` for values
 the user did not set.
 
+## Platforms
+
+`PluginPlatforms` holds the rules for the `platforms` field. A missing field is not the same as `["windows"]`: it means
+that nothing is known about Linux, so never send `unsupportedPlatforms` for it.
+
+- **One platform, or no field:** built with `--runtime`. Plugins for Windows must keep exactly this layout.
+- **Both platforms:** built without a runtime, so the native libraries are in `runtimes/<rid>/native` and .NET finds them
+  through the `.deps.json` file. Never remove that file. `PluginPublisher` deletes the libraries of all other systems,
+  because the marketplace has a size limit.
+
 ## Conventions
 
 - Types are `internal`, and `sealed` where possible. Indent C# with 2 spaces and `.csproj` files with 4.

@@ -58,6 +58,7 @@ public class PublishActionTests
     // Assert
     var expectedZipPath = Path.Combine(args.Output, $"{meta.Name}_{meta.Version}.zip");
     _pluginPublishHelperMock.Verify(x => x.Publish(args.Path, expectedZipPath, meta), Times.Once);
+    _consoleHelperMock.Verify(x => x.PrintLine(It.Is<string>(line => line.StartsWith("Platforms: "))), Times.Once);
   }
 
   [Fact]
