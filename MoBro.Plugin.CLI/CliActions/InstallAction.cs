@@ -34,6 +34,15 @@ internal sealed class InstallAction
 
     // get plugin meta data
     var meta = GetMeta(args.Path);
+
+    // MoBro would reject it as well, but only after the installed version is already gone
+    if (meta.Platforms != null && !meta.Platforms.Contains(PluginPlatforms.Current))
+    {
+      throw new Exception(
+        $"Plugin '{meta.Name}' can't be installed on this PC: 'platforms' in {Constants.PluginConfigFile} only " +
+        $"contains {PluginPlatforms.DisplayNames(meta.Platforms)}");
+    }
+
     var tempPublishPath = Path.Combine(Path.GetTempPath(),
       $"{meta.Name}_{meta.Version}_{DateTimeOffset.UtcNow.ToUnixTimeSeconds()}.zip");
 

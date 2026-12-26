@@ -236,12 +236,35 @@ public class InstallActionTests
     _apiMock.Verify(x => x.Install(It.IsAny<string>(), It.IsAny<StreamPart>()), Times.Never);
   }
 
-  private void InvokeWithZip(IApiResponse<PluginDto> installedPlugin)
+  [Fact]
+  public void Invoke_ShouldKeepInstalledPlugin_WhenPluginDoesNotSupportThisPlatform()
+  {
+    var other = PluginPlatforms.Current == "windows" ? "linux" : "windows";
+
+    var ex = Assert.Throws<Exception>(() =>
+      InvokeWithZip(Mock.Of<IApiResponse<PluginDto>>(), CreateMeta() with { Platforms = [other] }));
+
+    Assert.Contains("can't be installed on this PC", ex.Message);
+    Assert.Empty(_apiMock.Invocations);
+  }
+
+  [Fact]
+  public void Invoke_ShouldInstall_WhenPluginSupportsThisPlatform()
+  {
+    var responseMock = new Mock<IApiResponse<PluginDto>>();
+    responseMock.SetupGet(x => x.StatusCode).Returns(HttpStatusCode.NotFound);
+
+    InvokeWithZip(responseMock.Object, CreateMeta() with { Platforms = [PluginPlatforms.Current] });
+
+    _apiMock.Verify(x => x.Install("test-plugin", It.IsAny<StreamPart>()), Times.Once);
+  }
+
+  private void InvokeWithZip(IApiResponse<PluginDto> installedPlugin, PluginMeta? meta = null)
   {
     var tempDir = Directory.CreateTempSubdirectory().FullName;
     var zip = Path.Combine(tempDir, "plugin.zip");
     File.WriteAllText(zip, "dummy content");
-    _pluginMetaHelperMock.Setup(x => x.FromZip(zip)).Returns(CreateMeta());
+    _pluginMetaHelperMock.Setup(x => x.FromZip(zip)).Returns(meta ?? CreateMeta());
     _apiMock.Setup(x => x.Get("test-plugin")).ReturnsAsync(installedPlugin);
 
     try

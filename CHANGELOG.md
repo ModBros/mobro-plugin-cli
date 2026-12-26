@@ -5,6 +5,24 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 1.3.0 - Unreleased
+
+### Added
+
+- Support for the `platforms` field in mobro_plugin_config.json (`windows`, `linux`). `marketplace-publish` publishes the
+  plugin for these platforms, and marks the others as not supported
+- `publish` creates one .zip file for Windows and Linux if the plugin lists both platforms, with the native libraries of
+  its NuGet packages for both. This also works if the project sets a `RuntimeIdentifier`
+- `publish` and `marketplace-publish` show the platforms of the plugin. Without the `platforms` field, plugins are built
+  and published for Windows as before
+
+- Plugins for a Windows SDK version or with Windows Forms can be built on Linux as well
+
+### Changed
+
+- The temporary build directory has a random name and can only be accessed by the current user
+- `install` stops before replacing the installed version if the plugin does not support the operating system of this PC
+
 ## 1.2.1 - 2026-12-22
 
 ### Fixed

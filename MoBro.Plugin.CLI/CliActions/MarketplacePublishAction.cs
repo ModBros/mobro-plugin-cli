@@ -16,7 +16,6 @@ internal sealed class MarketplacePublishAction
 
   private const string StorePageFileName = "marketplace.md";
   private const string InstallNoticeFileName = "install_notice.md";
-  private const string Platform = "WINDOWS";
 
   private readonly ICliConsole _cliConsole;
   private readonly IPluginMetaDataReader _pluginMetaDataReader;
@@ -44,6 +43,7 @@ internal sealed class MarketplacePublishAction
     // get plugin meta data
     var meta = _cliConsole.Execute("Checking plugin .zip file",
       () => _pluginMetaDataReader.FromZip(args.Zip));
+    PluginPlatforms.Print(_cliConsole, meta);
 
     // create api clients
     var resourceApi = _apiClientFactory.CreateMarketplaceResourceApi(args.Dev);
@@ -91,7 +91,10 @@ internal sealed class MarketplacePublishAction
     return _cliConsole.Execute($"Publishing version {VersionString(meta.Version)} of plugin '{meta.Name}'", () =>
       versionApi.Create(apiKey, meta.Name, new CreatePluginVersionDto
       {
-        Platforms = [Platform],
+        Platforms = MarketplaceNames(PluginPlatforms.Supported(meta)),
+        UnsupportedPlatforms = PluginPlatforms.Unsupported(meta) is { Length: > 0 } unsupported
+          ? MarketplaceNames(unsupported)
+          : null,
         Version = VersionString(meta.Version),
         Publish = true,
         ExternalUrl = null,
@@ -235,23 +238,28 @@ internal sealed class MarketplacePublishAction
 
   private bool CheckVersionExists(IMarketplacePluginVersionApi versionApi, string apiKey, PluginMeta meta)
   {
+    // a version can exist for only one of the platforms
     return _cliConsole.Execute($"Checking marketplace for version {VersionString(meta.Version)}", () =>
-    {
-      var versionResponse =
-        versionApi.Get(apiKey, meta.Name, Platform, VersionString(meta.Version)).GetAwaiter().GetResult();
-      if (versionResponse.IsSuccessStatusCode)
+      MarketplaceNames(PluginPlatforms.Supported(meta)).Any(platform =>
       {
-        return true;
-      }
+        var versionResponse =
+          versionApi.Get(apiKey, meta.Name, platform, VersionString(meta.Version)).GetAwaiter().GetResult();
+        if (versionResponse.IsSuccessStatusCode)
+        {
+          return true;
+        }
 
-      if (versionResponse.StatusCode == HttpStatusCode.NotFound)
-      {
-        return false;
-      }
+        if (versionResponse.StatusCode == HttpStatusCode.NotFound)
+        {
+          return false;
+        }
 
-      throw versionResponse.ToException();
-    });
+        throw versionResponse.ToException();
+      }));
   }
+
+  private static string[] MarketplaceNames(string[] platforms) =>
+    platforms.Select(platform => platform.ToUpperInvariant()).ToArray();
 
   private static string VersionString(Version version) => $"{version.Major}.{version.Minor}.{version.Build}";
 

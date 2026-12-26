@@ -5,6 +5,12 @@ namespace MoBro.Plugin.Cli.Marketplace.Requests;
 internal sealed class CreatePluginVersionDto
 {
   [JsonPropertyName("platforms")] public required string[] Platforms { get; set; }
+
+  /// <summary>null: nothing is known about the platforms missing in <see cref="Platforms" /></summary>
+  [JsonPropertyName("unsupportedPlatforms")]
+  [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+  public string[]? UnsupportedPlatforms { get; set; }
+
   [JsonPropertyName("version")] public required string Version { get; set; }
   [JsonPropertyName("url")] public string? ExternalUrl { get; set; }
   [JsonPropertyName("resource")] public string? ResourceId { get; set; }

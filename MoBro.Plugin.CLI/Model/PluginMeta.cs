@@ -11,7 +11,13 @@ internal sealed record PluginMeta(
   Version Version,
   Version SdkVersion,
   PluginDependency[] Dependencies
-);
+)
+{
+  /// <summary>
+  /// The platforms the author named in the plugin configuration, or null if the configuration does not name any.
+  /// </summary>
+  public string[]? Platforms { get; init; }
+}
 
 internal sealed record PluginDependency(
   string Name,

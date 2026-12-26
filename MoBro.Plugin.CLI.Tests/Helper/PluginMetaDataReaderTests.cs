@@ -233,6 +233,67 @@ public class PluginMetaDataReaderTests
     }
   }
 
+  [Theory]
+  [InlineData("[\"windows\"]", new[] { "windows" })]
+  [InlineData("[\"linux\"]", new[] { "linux" })]
+  [InlineData("[\"linux\", \"windows\"]", new[] { "windows", "linux" })]
+  [InlineData("null", null)]
+  public void FromProjectAndFromZip_ShouldReadPlatforms(string platforms, string[]? expected)
+  {
+    var config = $$"""{ "name": "p", "assembly": "Plugin.dll", "platforms": {{platforms}} }""";
+    var projectDir = CreateProjectDirectory(config, localization: null);
+    var zipPath = CreatePluginZip(config, localization: null);
+    try
+    {
+      Assert.Equal(expected, _sut.FromProject(projectDir).Platforms);
+      Assert.Equal(expected, _sut.FromZip(zipPath).Platforms);
+    }
+    finally
+    {
+      Directory.Delete(projectDir, true);
+      File.Delete(zipPath);
+    }
+  }
+
+  [Fact]
+  public void FromProject_ShouldNotGuessPlatforms_WhenTheyAreMissing()
+  {
+    var projectDir = CreateProjectDirectory(Aida64Config, localization: null);
+    try
+    {
+      Assert.Null(_sut.FromProject(projectDir).Platforms);
+    }
+    finally
+    {
+      Directory.Delete(projectDir, true);
+    }
+  }
+
+  [Theory]
+  [InlineData("\"windows\"", "it must be a list")]
+  [InlineData("{}", "it must be a list")]
+  [InlineData("[]", "the list is empty")]
+  [InlineData("[\"windows\", \"macos\"]", "unknown platform 'macos'")]
+  [InlineData("[\"Windows\"]", "unknown platform 'Windows'")]
+  [InlineData("[\"\"]", "unknown platform ''")]
+  [InlineData("[null]", "unknown platform 'null'")]
+  [InlineData("[1]", "unknown platform '1'")]
+  [InlineData("[\"linux\", \"linux\"]", "'linux' is listed twice")]
+  public void FromProject_ShouldExplainTheProblem_WhenPlatformsAreInvalid(string platforms, string expected)
+  {
+    var projectDir = CreateProjectDirectory($$"""{ "name": "p", "platforms": {{platforms}} }""", localization: null);
+    try
+    {
+      var ex = Assert.Throws<Exception>(() => _sut.FromProject(projectDir));
+      Assert.Contains($"Invalid 'platforms' in mobro_plugin_config.json: {expected}", ex.Message);
+      Assert.Contains("[\"windows\", \"linux\"]", ex.Message);
+    }
+    finally
+    {
+      Directory.Delete(projectDir, true);
+    }
+  }
+
   private static string CreateProjectDirectory(string config, string? localization)
   {
     var dir = Path.Combine(Path.GetTempPath(), "mobro_plugin_test_" + Guid.NewGuid());
